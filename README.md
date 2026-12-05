@@ -1,6 +1,6 @@
 # Mantine Text Animate Component
 
-<img alt="Mantine Text Animate" src="https://github.com/gfazioli/mantine-text-animate/blob/master/logo.jpeg" />
+<img alt="Mantine Text Animate" src="https://mantine-extensions.vercel.app/images/mantine-text-animate.jpeg" />
 
 <div align="center">
 
@@ -68,9 +68,6 @@ function Demo() {
 
 ### TextAnimate.Typewriter
 
-https://github.com/user-attachments/assets/a665af0a-7845-4946-99e1-1c5802e16d46
-
-
 ```tsx
 import { TextAnimate } from '@gfazioli/mantine-text-animate';
 
@@ -99,9 +96,6 @@ function Demo() {
 
 ### TextAnimate.Spinner
 
-https://github.com/user-attachments/assets/53266b12-86a6-4b4d-8da4-ec9caa22aef4
-
-
 ```tsx
 import { TextAnimate } from '@gfazioli/mantine-text-animate';
 
@@ -113,10 +107,6 @@ function Demo() {
 ```
 
 ### TextAnimate.NumberTicker
-
-
-https://github.com/user-attachments/assets/31e08c53-0d59-42a5-bc16-98baedda91cd
-
 
 
 ```tsx
@@ -152,10 +142,6 @@ function Demo() {
 ```
 
 ### TextAnimate.TextTicker
-
-
-https://github.com/user-attachments/assets/eaa647a4-2523-4d33-8aec-b303c447ffbb
-
 
 
 ```tsx
@@ -208,6 +194,3 @@ Open source thrives when those who benefit can give back—even a small monthly 
 Your help truly matters.
 
 💚 [Become a sponsor](https://github.com/sponsors/gfazioli?o=esc) today and help me keep this project reliable, up‑to‑date, and growing for everyone.
-
----
-https://github.com/user-attachments/assets/8bbeb7ef-9e1f-46ab-a105-cdd1e0040780

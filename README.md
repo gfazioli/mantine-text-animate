@@ -33,7 +33,7 @@ For data presentations, useNumberTicker animates numeric values with speed, easi
 
 > [!note]
 >
-> → [Demo and Documentation](https://gfazioli.github.io/mantine-text-animate/) → [Youtube Video](https://www.youtube.com/playlist?list=PL85tTROKkZrWyqCcmNCdWajpx05-cTal4) → [More Mantine Components](https://mantine-extensions.vercel.app/)
+> → [Demo and Documentation](https://gfazioli.github.io/mantine-text-animate/) → [More Mantine Components](https://mantine-extensions.vercel.app/)
 
 ## Installation
 

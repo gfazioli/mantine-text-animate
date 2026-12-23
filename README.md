@@ -35,6 +35,12 @@ For data presentations, useNumberTicker animates numeric values with speed, easi
 >
 > → [Demo and Documentation](https://gfazioli.github.io/mantine-text-animate/) → [More Mantine Components](https://mantine-extensions.vercel.app/)
 
+## Video tutorial
+
+[![Add an animated headline to your page | Mantine Extensions Tutorial 15](https://i.ytimg.com/vi/C91rjQwECFg/maxresdefault.jpg)](https://www.youtube.com/watch?v=C91rjQwECFg)
+
+**Add an animated headline to your page** (2:24): install Text Animate, swap a Title for TextAnimate and bring the headline in word by word, choose the effect with animation and the pace with duration and segmentDelay, add a word that changes with RotatingText and a marker with Highlight, make a second heading wait for the visitor with the inView trigger, and start NumberTicker when it has arrived. More in the [Mantine Extensions Tutorials](https://www.youtube.com/playlist?list=PLdYqZHmBU1Bk) playlist.
+
 ## Installation
 
 ```sh

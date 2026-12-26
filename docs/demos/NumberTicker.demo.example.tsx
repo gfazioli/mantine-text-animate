@@ -213,6 +213,7 @@ function Demo() {
       </Card>
     </Group>
   );
+}
 `;
 
 export const example: MantineDemo = {

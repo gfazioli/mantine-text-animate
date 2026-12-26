@@ -1,0 +1,2066 @@
+# @gfazioli/mantine-text-animate
+
+> A Mantine component that allows you to animate text with various effects. Additionally, it provides other sub components such as TextAnimate.TextTicker, TextAnimate.Typewriter, TextAnimate.NumberTicker, and TextAnimate.Spinner. You can also use three useful hooks: useTextTicker, useTypewriter, and useNumberTicker.
+
+- Version: 4.0.25
+- Install: `npm install @gfazioli/mantine-text-animate`
+- Import: `import { TextAnimate } from '@gfazioli/mantine-text-animate';`
+- Styles, required once at the root of the application, after `@mantine/core/styles.css`: `import '@gfazioli/mantine-text-animate/styles.css';`
+- Requires: @mantine/core >=9.0.0, @mantine/hooks >=9.0.0, react ^18.x || ^19.x, react-dom ^18.x || ^19.x
+- Documentation: https://gfazioli.github.io/mantine-text-animate/
+- Source: https://github.com/gfazioli/mantine-text-animate
+
+> **Upgrading from an older major version?** See the [Upgrade guide](https://gfazioli.github.io/mantine-text-animate/?t=migrations) for breaking changes and step-by-step migration instructions.
+
+## Installation
+
+```bash
+npm install @gfazioli/mantine-text-animate
+```
+
+After installation import package styles at the root of your application:
+
+```tsx
+import '@gfazioli/mantine-text-animate/styles.css';
+```
+
+You can import styles within a layer `@layer mantine-text-animate` by importing `@gfazioli/mantine-text-animate/styles.layer.css` file.
+
+```tsx
+import '@gfazioli/mantine-text-animate/styles.layer.css';
+```
+
+## Video tutorial
+
+[Add an animated headline to your page](https://www.youtube.com/watch?v=C91rjQwECFg): Install Text Animate, swap a Title for TextAnimate and bring the headline in word by word, choose the effect with animation and the pace with duration and segmentDelay, add a word that changes with RotatingText and a marker with Highlight, make a second heading wait for the visitor with the inView trigger, and start NumberTicker when it has arrived.
+
+## TextAnimate
+
+The `TextAnimate` component allows you to animate text with various effects. The `animate` prop controls the initial display and the direction of the animation.
+In the example below, try selecting `none` to display nothing. With `static`, the text will appear static.
+Selecting `Animate In` will display the entering animation, and with `Animate Out`, the exiting animation will be shown.
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+
+function Demo() {
+  return (
+    <TextAnimate animate="loop" animation="slideUp" by="character">
+      Mantine TextAnimate component
+    </TextAnimate>
+  );
+}
+```
+
+### animateProps
+
+The `animateProps` prop allows you to pass additional props to the animation.
+
+```tsx
+interface AnimateProps {
+  /**
+   * Controls the distance for slide animations (in pixels)
+   * @default 20
+   */
+  translateDistance?: MantineSize;
+
+  /**
+   * Controls the scale factor for scale animations
+   * For scaleUp: initial scale = 1 - scaleAmount (e.g., 0.8 means start at 0.2)
+   * For scaleDown: initial scale = 1 + scaleAmount (e.g., 0.8 means start at 1.8)
+   * @default 0.8
+   */
+  scaleAmount?: number;
+
+  /**
+   * Controls the blur amount for blur animations (in pixels)
+   * @default 10
+   */
+  blurAmount?: MantineSize;
+}
+```
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Stack, Switch } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+
+function Demo() {
+  const [animated, { toggle }] = useDisclosure();
+
+  return (
+    <Stack>
+      <Switch size="xl" checked={animated} onLabel="ON" offLabel="OFF" onChange={toggle} />
+      <TextAnimate
+        animate={animated ? 'in' : 'static'}
+        by="character"
+        animation="scale"
+        animateProps={{
+          scaleAmount: 34,
+        }}
+      >
+        Mantine TextAnimate component
+      </TextAnimate>
+    </Stack>
+  );
+}
+```
+
+### by
+
+The `by` prop allows you to animate text by the entire text, character by character, per word or line by line.
+By using the `by="line"` prop, you can animate text line by line.
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Stack, Switch } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+
+function Demo() {
+  const [animated, { toggle }] = useDisclosure();
+
+  return (
+    <Stack h={150}>
+      <Switch size="xl" checked={animated} onLabel="ON" offLabel="OFF" onChange={toggle} />
+      <TextAnimate
+        animate={animated ? 'in' : 'none'}
+        by="line"
+        animation="scale"
+        duration={1}
+        segmentDelay={0.5}
+        animateProps={{
+          scaleAmount: 2,
+        }}
+      >
+        {`
+          Mantine TextAnimate component\n
+          Can be used for multiline text\n
+          This is the third line\n
+          That's all!
+          `}
+      </TextAnimate>
+    </Stack>
+  );
+}
+```
+
+### Styling
+
+Of course, you can use the component with your own styles.
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { MantineSize, Stack, Switch } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+
+function Demo() {
+  const [animated, { toggle }] = useDisclosure();
+
+  return (
+    <Stack>
+      <Switch size="xl" checked={animated} onLabel="ON" offLabel="OFF" onChange={toggle} />
+      <TextAnimate
+        fz={48}
+        fw={600}
+        gradient={{ from: 'violet', to: 'yellow' }}
+        variant="gradient"
+        animate={animated ? 'in' : 'none'}
+        by="word"
+        animation="blur"
+        duration={0.5}
+        animateProps={{
+          blurAmount: '20px' as MantineSize,
+        }}
+      >
+        Mantine TextAnimate component
+      </TextAnimate>
+    </Stack>
+  );
+}
+```
+
+### Semantic element
+
+`TextAnimate` is polymorphic: `component` sets the root element, while every animated segment stays a `span`. A title rendered with `component="h1"` is a single heading, whatever the value of `by`, and the root resets the browser's default margins and font for that element, so it looks the same as the default `div`. The `id` is set on the root too.
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+
+function Demo() {
+  return (
+    <TextAnimate component="h1" animate="in" by="character" fz={48} fw={700}>
+      All Extensions
+    </TextAnimate>
+  );
+}
+```
+
+### onAnimationStart and onAnimationEnd
+
+You can use the `onAnimationStart` and `onAnimationEnd` props to handle animation events.
+
+```tsx
+import { useState } from 'react';
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Badge, Group, MantineSize, Stack, Switch } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+
+function Demo() {
+  const [animated, { toggle }] = useDisclosure();
+  const [event, setEvent] = useState('');
+
+  return (
+    <Stack>
+      <Group>
+        <Switch size="xl" checked={animated} onLabel="OUT" offLabel="IN" onChange={toggle} />
+        <Badge color="lime" size="xl">
+          {event}
+        </Badge>
+      </Group>
+      <TextAnimate
+        fz={48}
+        fw={600}
+        c="violet"
+        animate={animated ? 'in' : 'out'}
+        by="character"
+        animation="slideRight"
+        onAnimationStart={(animate) => setEvent(`Start ${animate}`)}
+        onAnimationEnd={(animate) => setEvent(`End ${animate}`)}
+        duration={0.5}
+        animateProps={{
+          translateDistance: '820px' as MantineSize,
+        }}
+      >
+        Mantine TextAnimate component
+      </TextAnimate>
+    </Stack>
+  );
+}
+```
+
+### trigger
+
+The `trigger` prop controls when the animation starts. Use `"inView"` to animate when the element enters the viewport via IntersectionObserver.
+You can pass `triggerOptions` to customize `threshold` and `rootMargin`.
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Box, Stack, Text } from '@mantine/core';
+
+function Demo() {
+  return (
+    <Box style={{ height: 400, overflow: 'auto' }}>
+      <Stack>
+        <Text c="dimmed">Scroll down to see the animation trigger...</Text>
+        <Box style={{ height: 500 }} />
+        <TextAnimate
+          fz={32}
+          fw={600}
+          c="violet"
+          trigger="inView"
+          animate="in"
+          animation="slideUp"
+          by="word"
+          triggerOptions={{ threshold: 0.5 }}
+        >
+          This text animates when it enters the viewport
+        </TextAnimate>
+        <Box style={{ height: 200 }} />
+      </Stack>
+    </Box>
+  );
+}
+```
+
+### Loop mode
+
+Set `animate="loop"` to automatically cycle through in→pause→out→pause→in. Use `loopDelay` to control the pause duration between phases (default: 2000ms).
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Center } from '@mantine/core';
+
+function Demo() {
+  return (
+    <Center h={200}>
+      <TextAnimate
+        fz={32}
+        fw={700}
+      >
+        Hello World!
+      </TextAnimate>
+    </Center>
+  );
+}
+```
+
+### useTextAnimate() hook
+
+The `useTextAnimate` hook provides state and controls for managing TextAnimate animation direction, replay capability, and animation status tracking.
+
+```tsx
+import { TextAnimate, useTextAnimate } from '@gfazioli/mantine-text-animate';
+import { Button, Group, Stack } from '@mantine/core';
+
+function Demo() {
+  const { animate, setAnimate, replay, isAnimating, key, onAnimationComplete } = useTextAnimate();
+
+  return (
+    <Stack>
+      <Group>
+        <Button onClick={() => setAnimate('in')} disabled={isAnimating}>
+          Animate In
+        </Button>
+        <Button onClick={() => setAnimate('out')} disabled={isAnimating}>
+          Animate Out
+        </Button>
+        <Button onClick={replay} variant="outline">
+          Replay
+        </Button>
+      </Group>
+      <TextAnimate
+        key={key}
+        fz={32}
+        fw={600}
+        animate={animate}
+        animation="blur"
+        by="character"
+        onAnimationComplete={onAnimationComplete}
+      >
+        Hello World
+      </TextAnimate>
+    </Stack>
+  );
+}
+```
+
+The return value of the `useTextAnimate` hook is the following:
+
+```tsx
+export interface UseTextAnimateResult {
+  /** The current animation direction */
+  animate: TextAnimateAnimationDirection;
+  /** Set the animation direction */
+  setAnimate: (direction: TextAnimateAnimationDirection) => void;
+  /** Replay the animation by forcing a remount via key change */
+  replay: () => void;
+  /** Whether the animation is currently running */
+  isAnimating: boolean;
+  /** Key to pass to TextAnimate for remount-based replay */
+  key: number;
+  /** Callback to pass to TextAnimate's onAnimationComplete prop */
+  onAnimationComplete: (direction: 'in' | 'out') => void;
+}
+```
+
+## TextAnimate.Typewriter
+
+The `TextAnimate.Typewriter` component allows you to animate text with a typewriter effect.
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+
+function Demo() {
+  return (
+    <TextAnimate.Typewriter value="Hello, World! Say Hello to Mantine Typewriter component" animate={false} loop={false} />
+  );
+}
+```
+
+### Multiline
+
+By using the `multiline` prop, you can animate text line by line.
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+
+function Demo() {
+  return (
+    <TextAnimate.Typewriter
+      multiline
+      value={[
+        'Hello, World! Mantine Typewriter component',
+        'That was a long time ago',
+        'But it was fun',
+      ]}
+    />
+  );
+}
+```
+
+### leftSection
+
+You may use the `leftSection` prop to display a section before the text.
+
+```tsx
+import { TextAnimate, type TypewriterProps } from '@gfazioli/mantine-text-animate';
+import { Center, Stack, Text } from '@mantine/core';
+
+function Demo() {
+  return (
+    <Center miw={400} h={150}>
+      <Stack w="100%">
+        <TextAnimate.Typewriter
+          multiline
+          leftSection={
+            <Text c="red" mr={4}>
+              &gt;{' '}
+            </Text>
+          }
+          value={[
+            'Hello, World! Mantine Typewriter component',
+            'That was a long time ago',
+            'But it was fun',
+          ]}
+        />
+
+        <TextAnimate.Typewriter multiline leftSection={'👉'} value={['Another left section']} />
+      </Stack>
+    </Center>
+  );
+}
+```
+
+### Styling
+
+Of course, you can use the component with your own styles.
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+
+function Demo() {
+  return (
+    <TextAnimate.Typewriter
+      multiline
+      fz={24}
+      c="red"
+      ff="monospace"
+      value={[
+        'Hello, World! Mantine Typewriter component',
+        'That was a long time ago',
+        'But it was fun',
+      ]}
+    />
+  );
+}
+```
+
+### onTypeEnd and onTypeLoop
+
+You can use the `onTypeEnd` and `onTypeLoop` props to handle typewriter events.
+
+```tsx
+import { useState } from 'react';
+import { TextAnimate, type TypewriterProps } from '@gfazioli/mantine-text-animate';
+import { Badge, Center, Stack } from '@mantine/core';
+
+function Demo() {
+  const [isTypeEnd, setIsTypeEnd] = useState(0);
+  const [isTypeLoop, setIsTypeLoop] = useState(0);
+
+  return (
+    <Stack>
+      <Badge color="red">onTypeEnd: {isTypeEnd}</Badge>
+      <Badge color="lime">onTypeLoop: {isTypeLoop}</Badge>
+      <TextAnimate.Typewriter
+        onTypeEnd={() => {
+          setIsTypeEnd((prev) => prev + 1);
+        }}
+        onTypeLoop={() => {
+          setIsTypeLoop((prev) => prev + 1);
+        }}
+        value={[
+          'Hello, World! Mantine Typewriter component',
+          'That was a long time ago',
+          'But it was fun',
+        ]}
+      />
+    </Stack>
+  );
+}
+```
+
+### withSound
+
+Enable `withSound` to play a synthesized mechanical keyboard click on each character typed. The sound is generated via Web Audio API (no external files). Use `soundVolume` to control volume (0–1). The AudioContext is lazily initialized on the first sound, so a user gesture is required. Respects `prefers-reduced-motion`.
+
+```tsx
+import { useState } from 'react';
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Center, Group, Slider, Stack, Switch, Text } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+
+function Demo() {
+  const [playing, { toggle }] = useDisclosure(false);
+  const [speed, setSpeed] = useState(0.25);
+  const [volume, setVolume] = useState(0.3);
+  const [mono, { toggle: toggleMono }] = useDisclosure(false);
+
+  return (
+    <Center h={300}>
+      <Stack align="center" w={550} gap="lg">
+        <Group>
+          <Switch size="xl" checked={playing} onLabel="ON" offLabel="OFF" onChange={toggle} />
+          <Switch size="sm" checked={mono} label="Monospace" onChange={toggleMono} />
+        </Group>
+        <TextAnimate.Typewriter
+          fz={24}
+          fw={600}
+          ff={mono ? 'monospace' : undefined}
+          value={[
+            'Click to hear the sound...',
+            'Mechanical keyboard vibes!',
+            'Typewriter with sound effects',
+          ]}
+          animate={playing}
+          withSound
+          soundVolume={volume}
+          speed={speed}
+        />
+        <Group w="100%" gap="xl">
+          <Stack gap={4} style={{ flex: 1 }}>
+            <Text size="xs" c="dimmed">Speed: {speed.toFixed(2)}</Text>
+            <Slider min={0.05} max={1} step={0.05} value={speed} onChange={setSpeed} />
+          </Stack>
+          <Stack gap={4} style={{ flex: 1 }}>
+            <Text size="xs" c="dimmed">Volume: {volume.toFixed(2)}</Text>
+            <Slider min={0} max={1} step={0.05} value={volume} onChange={setVolume} />
+          </Stack>
+        </Group>
+      </Stack>
+    </Center>
+  );
+}
+```
+
+### onCharType and pauseAt
+
+The `onCharType` callback is called for each character typed, receiving the character and its index. Combined with `pauseAt`, you can create dramatic pauses at specific character positions — for example, pausing after punctuation for a more natural typing rhythm.
+
+```tsx
+import { useMemo, useState } from 'react';
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Badge, Group, Stack, Text } from '@mantine/core';
+
+function Demo() {
+  const [lastChar, setLastChar] = useState('');
+  const [charCount, setCharCount] = useState(0);
+
+  // Memoize to keep a stable reference
+  const pauseAt = useMemo(() => ({ 6: 800, 13: 1200 }), []);
+
+  return (
+    <Stack gap="sm">
+      <Group>
+        <Badge color="blue">Chars typed: {charCount}</Badge>
+        <Badge color="grape">Last char: {lastChar || '-'}</Badge>
+      </Group>
+      <Text size="sm" c="dimmed">
+        Pauses 800ms after &quot;Hello,&quot; and 1200ms after &quot;World!&quot;
+      </Text>
+      <TextAnimate.Typewriter
+        value="Hello, World! Welcome to Mantine"
+        loop
+        onCharType={(char, index) => {
+          setLastChar(char);
+          setCharCount(index + 1);
+        }}
+        pauseAt={pauseAt}
+      />
+    </Stack>
+  );
+}
+```
+
+### useTypewriter() hook
+
+The `TextAnimate.Typewriter` is built by using the `useTypewriter` hook.
+
+```tsx
+import { useTypewriter } from '@gfazioli/mantine-text-animate';
+import { Badge, Button, Center, Divider, Group, Stack, Text } from '@mantine/core';
+
+function Demo() {
+  const { text, start, stop, reset, isTyping } = useTypewriter({
+    animate: false,
+    value: ['Hello', 'From', 'Mantine useTypewriter() hook'],
+  });
+
+  return (
+    <Stack>
+      <Text>{isTyping ? 'Typing...' : 'Done'}</Text>
+      <Group>
+        <Button size="xs" onClick={start}>
+          Start
+        </Button>
+        <Button size="xs" onClick={stop}>
+          Stop
+        </Button>
+        <Button size="xs" onClick={reset}>
+          Reset
+        </Button>
+      </Group>
+      <Divider />
+      <Badge color="violet" size="xl">{text}</Badge>
+    </Stack>
+  );
+}
+```
+
+The interface of the `useTypewriter` hook is the following:
+
+```tsx
+export interface TypewriterBaseProps {
+  /**
+   * The text or array of texts to display in typewriter effect
+   */
+  value: string | string[];
+
+  /**
+   * Controls if the animation is running (true) or reset (false)
+   * @default true
+   */
+  animate?: boolean;
+
+  /**
+   * Whether to display text in multiple lines
+   * @default false
+   */
+  multiline?: boolean;
+
+  /**
+   * Animation speed multiplier (higher = faster)
+   * @default 1
+   */
+  speed?: number;
+
+  /**
+   * The delay between text changes in milliseconds (when using multiple texts)
+   * @default 2000
+   */
+  delay?: number;
+
+  /**
+   * Whether to loop through the texts
+   * @default true
+   */
+  loop?: boolean;
+
+  /**
+   * Callback function to be called when the typing animation ends
+   */
+  onTypeEnd?: () => void;
+
+  /**
+   * Callback function to be called when the typing animation is looped
+   * and the animation is about to start again
+   */
+  onTypeLoop?: () => void;
+
+  /**
+   * Callback function called for each character typed
+   */
+  onCharType?: (char: string, index: number) => void;
+
+  /**
+   * Map of character indices to custom pause durations (in milliseconds)
+   */
+  pauseAt?: Record<number, number>;
+}
+```
+
+And the return value of the `useTypewriter` hook is the following:
+
+```tsx
+export interface UseTypewriterResult {
+  /**
+   * The current text being displayed
+   * If withMultiLine is true, this will be an array of strings
+   */
+  text: string | string[];
+
+  /**
+   * Whether the typewriter is currently typing
+   */
+  isTyping: boolean;
+
+  /**
+   * Start the typewriter animation
+   */
+  start: () => void;
+
+  /**
+   * Stop the typewriter animation
+   */
+  stop: () => void;
+
+  /**
+   * Reset the typewriter to its initial state
+   */
+  reset: () => void;
+}
+```
+
+### Multiline with useTypewriter()
+
+You may use the `multiline` prop with the `useTypewriter` hook.
+In this case the `text` will be an array of strings.
+
+```tsx
+import { useTypewriter, type TypewriterProps } from '@gfazioli/mantine-text-animate';
+import { Badge, Center, Group, Stack } from '@mantine/core';
+
+function Demo() {
+  const { text } = useTypewriter({
+    value: ['Hello', 'From', 'Mantine useTypewriter()'],
+    multiline: true,
+  });
+
+  return (
+    <Center h={200}>
+      <Stack w="100%">
+        <Stack>
+          {(text as string[]).map((line) => (
+            <Badge size="xl" key={line}>
+              {line}
+            </Badge>
+          ))}
+        </Stack>
+        <Group>
+          {(text as string[]).map((line) => (
+            <Badge size="md" color="lime" key={line}>
+              {line}
+            </Badge>
+          ))}
+        </Group>
+      </Stack>
+    </Center>
+  );
+}
+```
+
+### Example: Terminal
+
+Below a fun example of a terminal.
+
+```tsx
+import { TextAnimate, type TypewriterProps } from '@gfazioli/mantine-text-animate';
+import { Center } from '@mantine/core';
+
+function Demo() {
+  return (
+      <TextAnimate.Typewriter
+        multiline
+        c="green"
+        ff="monospace"
+        cursorChar="█"
+        withBlink={true}
+        delay={500}
+        value={[
+          '$ cd /home/user/projects',
+          '$ ls -la',
+          'total 32',
+          'drwxr-xr-x  5 user user 4096 Mar 10 14:30 .',
+          'drwxr-xr-x 18 user user 4096 Mar 10 14:28 ..',
+          'drwxr-xr-x  8 user user 4096 Mar 10 14:30 .git',
+          '-rw-r--r--  1 user user  948 Mar 10 14:30 README.md',
+          'drwxr-xr-x  2 user user 4096 Mar 10 14:30 src',
+          '$ npm run build',
+          '> project@1.0.0 build',
+          '> webpack --mode production',
+          '✓ Compiled successfully in 2.36s',
+        ]}
+      />
+  );
+}
+```
+
+## TextAnimate.Spinner
+
+The `TextAnimate.Spinner` component allows you to animate text with a spinner effect.
+The `children` prop accepts either a string (for text processing) or an array of `React.ReactNode` (for custom content like icons).
+
+```tsx
+import { TextAnimate, type SpinnerProps } from '@gfazioli/mantine-text-animate';
+import { Center } from '@mantine/core';
+
+function Demo() {
+  return (
+    <TextAnimate.Spinner>
+      ★ SPINNING TEXT EXAMPLE ★
+    </TextAnimate.Spinner>
+  );
+}
+```
+
+### repeatText and repeatCount
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+
+function Demo() {
+  return (
+    <TextAnimate.Spinner repeatText={true} repeatCount={3}>
+      Hello *
+    </TextAnimate.Spinner>
+  );
+}
+```
+
+## TextAnimate.NumberTicker
+
+The `TextAnimate.NumberTicker` component allows you to animate text with a number ticker effect.
+You can use the `prefix` and `suffix` props to display content before and after the number.
+
+```tsx
+import { TextAnimate, type NumberTickerProps } from '@gfazioli/mantine-text-animate';
+import { Center, Stack, Switch } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+
+function Demo() {
+  const [animated, { close, toggle }] = useDisclosure();
+
+  return (
+    <Stack>
+      <Switch size="xl" checked={animated} onLabel="ON" offLabel="OFF" onChange={toggle} />
+      <TextAnimate.NumberTicker value={64}
+        fz={64}
+        c="violet"
+        animate={animated}
+        onCompleted={close}
+      />
+    </Stack>
+  );
+}
+```
+
+### formatValue
+
+Use the `formatValue` prop to override the default `Intl.NumberFormat` formatting. This is useful for custom currency, percentage, or unit formatting.
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Center, Stack, Switch } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+
+function Demo() {
+  const [animated, { close, toggle }] = useDisclosure();
+
+  return (
+    <Stack>
+      <Switch size="xl" checked={animated} onLabel="ON" offLabel="OFF" onChange={toggle} />
+      <TextAnimate.NumberTicker
+        fz={48}
+        c="teal"
+        value={1234.56}
+        decimalPlaces={2}
+        animate={animated}
+        onCompleted={close}
+        formatValue={(value) =>
+          new Intl.NumberFormat('en-US', {
+            style: 'currency',
+            currency: 'USD',
+          }).format(value)
+        }
+      />
+    </Stack>
+  );
+}
+```
+
+### useNumberTicker() hook
+
+The `TextAnimate.NumberTicker` is built by using the `useNumberTicker` hook.
+
+```tsx
+import { useNumberTicker } from '@gfazioli/mantine-text-animate';
+import { Badge, Button, Divider, Group, Stack, Text } from '@mantine/core';
+
+function Demo() {
+  const { text, isAnimating, start, stop, reset, displayValue } = useNumberTicker({
+    value: 64,
+    startValue: 0,
+    delay: 0,
+    decimalPlaces: 0,
+    speed: 0.2,
+    easing: 'ease-out',
+    animate: false,
+  });
+
+  return (
+    <Stack>
+      <Text>{isAnimating ? 'Animating...' : 'Done'}</Text>
+      <Group>
+        <Button size="xs" onClick={start}>
+          Start
+        </Button>
+        <Button size="xs" onClick={stop}>
+          Stop
+        </Button>
+        <Button size="xs" onClick={reset}>
+          Reset
+        </Button>
+      </Group>
+      <Divider />
+      <Badge color="violet" size="xl">
+        {text}
+      </Badge>
+      <Text>{displayValue}</Text>
+    </Stack>
+  );
+}
+```
+
+The interface of the `useNumberTicker` hook is the following:
+
+```tsx
+export interface NumberTickerBaseProps {
+  /**
+   * The target value to animate to
+   */
+  value: number;
+
+  /**
+   * The initial value to start from
+   * @default 0
+   */
+  startValue?: number;
+
+  /**
+   * Delay before starting the animation in seconds
+   * @default 0
+   */
+  delay?: number;
+
+  /**
+   * Number of decimal places to display
+   * @default 0
+   */
+  decimalPlaces?: number;
+
+  /**
+   * Animation speed multiplier (higher = faster)
+   * @default 1
+   */
+  speed?: number;
+
+  /**
+   * Easing function for the animation
+   * @default "ease-out"
+   */
+  easing?: NumberTickerEasing;
+
+  /**
+   * Whether the animation should start automatically
+   * @default true
+   */
+  animate?: boolean;
+
+  /**
+   * Callback function called when animation completes
+   */
+  onCompleted?: () => void;
+}
+```
+
+And the return value of the `useNumberTicker` hook is the following:
+
+```tsx
+export interface UseNumberTickerResult {
+  /**
+   * The formatted text representation of the current value
+   */
+  text: string;
+
+  /**
+   * The current numeric value (not formatted)
+   */
+  displayValue: number;
+
+  /**
+   * Function to start the animation
+   */
+  start: () => void;
+
+  /**
+   * Function to stop the animation while keeping the current value
+   */
+  stop: () => void;
+
+  /**
+   * Function to reset the animation to the initial value
+   */
+  reset: () => void;
+
+  /**
+   * Whether the animation is currently running
+   */
+  isAnimating: boolean;
+}
+```
+
+### Example
+
+```tsx
+import { useEffect, useRef, useState } from 'react';
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Badge, Button, Card, Group, Image, Text } from '@mantine/core';
+import { useInViewport } from '@mantine/hooks';
+
+
+function Demo() {
+  const { ref, inViewport } = useInViewport();
+
+  const [downloadCount, setDownloadCount] = useState<number>(1266);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (inViewport) {
+      timerRef.current = setTimeout(() => {
+        setDownloadCount((prev) => prev + Math.floor(Math.random() * 10));
+      }, 3000);
+    }
+  });
+
+  return (
+    <Group grow ref={ref}>
+      <Card shadow="sm" padding="lg" radius="md" withBorder>
+        <Card.Section>
+          <Image
+            src="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-8.png"
+            height={160}
+            alt="Norway"
+          />
+        </Card.Section>
+
+        <Group justify="space-between" mt="md" mb="xs">
+          <Text fw={500}>Norway Fjord Adventures</Text>
+          <Badge color="pink">
+            On Sale{' '}
+            <TextAnimate.NumberTicker
+              animate={inViewport}
+              startValue={100.99}
+              value={88.99}
+              speed={0.15}
+              decimalPlaces={2}
+            />
+            $
+          </Badge>
+        </Group>
+
+        <Text size="sm" c="dimmed">
+          With Mountain Expeditions, you can immerse yourself in the breathtaking mountain scenery
+          through tours and activities in and around the majestic peaks
+        </Text>
+
+        <Text size="md" ml="auto" mt={8}>
+          Download{' '}
+          <TextAnimate.NumberTicker
+            animate={inViewport}
+            fw={900}
+            value={downloadCount}
+            speed={0.2}
+          />
+        </Text>
+
+        <Button color="blue" fullWidth mt="md" radius="md">
+          Book classic tour now
+        </Button>
+      </Card>
+
+      <Card shadow="sm" padding="lg" radius="md" withBorder>
+        <Card.Section>
+          <Image
+            src="https://raw.githubusercontent.com/mantinedev/mantine/master/.demo/images/bg-2.png"
+            height={160}
+            alt="Norway"
+          />
+        </Card.Section>
+
+        <Group justify="space-between" mt="md" mb="xs">
+          <Text fw={500}>Norway Fjord Adventures</Text>
+          <Badge color="pink">
+            On Sale{' '}
+            <TextAnimate.NumberTicker
+              animate={inViewport}
+              startValue={200}
+              value={99.99}
+              speed={0.15}
+              decimalPlaces={2}
+            />
+            $
+          </Badge>
+        </Group>
+
+        <Text size="sm" c="dimmed">
+          With Fjord Tours you can explore more of the magical fjord landscapes with tours and
+          activities on and around the fjords of Norway
+        </Text>
+
+        <Text size="md" ml="auto" mt={8}>
+          Download{' '}
+          <TextAnimate.NumberTicker animate={inViewport} fw={900} value={984777} speed={0.12} />
+        </Text>
+
+        <Button color="blue" fullWidth mt="md" radius="md">
+          Book classic tour now
+        </Button>
+      </Card>
+    </Group>
+  );
+}
+```
+
+## TextAnimate.TextTicker
+
+The `TextAnimate.TextTicker` component allows you to animate text with a text ticker effect.
+
+```tsx
+import { TextAnimate, type TextTickerProps } from '@gfazioli/mantine-text-animate';
+import { Center, Stack, Switch } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+
+function Demo(props: TextTickerProps) {
+  const [animated, { close, toggle }] = useDisclosure();
+
+  return (
+    <Center>
+      <Stack>
+        <Switch size="xl" checked={animated} onLabel="ON" offLabel="OFF" onChange={toggle} />
+        <TextAnimate.TextTicker fz="xl" {...props} animate={animated} onCompleted={close} />
+      </Stack>
+    </Center>
+  );
+}
+```
+
+### Scramble mode
+
+When `scrambleDuration` is set, TextTicker switches to a deterministic "scramble" mode where each character cycles through random characters for a fixed duration before settling on the target. Use `staggerDelay` to control the delay between each character starting its animation.
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Center, Stack, Switch } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+
+function Demo() {
+  const [animated, { close, toggle }] = useDisclosure();
+
+  return (
+    <Center>
+      <Stack align="center">
+        <Switch size="xl" checked={animated} onLabel="ON" offLabel="OFF" onChange={toggle} />
+        <TextAnimate.TextTicker
+          fz="xl"
+          value="Scramble Mode"
+          animate={animated}
+          scrambleDuration={800}
+          staggerDelay={50}
+          revealDirection="left-to-right"
+          onCompleted={close}
+        />
+      </Stack>
+    </Center>
+  );
+}
+```
+
+### useTextTicker() hook
+
+The `TextAnimate.TextTicker` is built by using the `useTextTicker` hook.
+
+```tsx
+import { useTextTicker } from '@gfazioli/mantine-text-animate';
+import { Badge, Button, Divider, Group, Stack, Text } from '@mantine/core';
+
+function Demo() {
+  const { text, isAnimating, start, stop, reset } = useTextTicker({
+    value: 'Mantine useTextTicker',
+    delay: 0,
+    speed: 0.2,
+    easing: 'ease-out',
+    animate: false,
+  });
+
+  return (
+    <Stack w={'100%'}>
+      <Text>{isAnimating ? 'Animating...' : 'Done'}</Text>
+      <Group>
+        <Button size="xs" onClick={start}>
+          Start
+        </Button>
+        <Button size="xs" onClick={stop}>
+          Stop
+        </Button>
+        <Button size="xs" onClick={reset}>
+          Reset
+        </Button>
+      </Group>
+      <Divider />
+      <Badge color="violet" size="xl">
+        {text}
+      </Badge>
+    </Stack>
+  );
+}
+```
+
+The interface of the `useTextTicker` hook is the following:
+
+```tsx
+export interface TextTickerBaseProps {
+  /**
+   * The target text to animate to
+   */
+  value: string;
+
+  /**
+   * Initial text display option
+   * - "none": Display nothing until animation starts
+   * - "random": Display random characters until animation starts
+   * - "target": Display the target text immediately
+   * @default "random"
+   */
+  initialText?: TextTickerInitialDisplay;
+
+  /**
+   * Whether the animation should start automatically
+   * @default true
+   */
+  animate?: boolean;
+
+  /**
+   * Character set to use for random characters
+   * @default "alphanumeric"
+   */
+  characterSet?: TextTickerCharacterSet;
+
+  /**
+   * Custom characters to use when characterSet is "custom"
+   * @default ""
+   */
+  customCharacters?: string;
+
+  /**
+   * Delay before starting the animation in seconds
+   * @default 0
+   */
+  delay?: number;
+
+  /**
+   * Animation speed multiplier (higher = faster)
+   * @default 1
+   */
+  speed?: number;
+
+  /**
+   * Easing function for the animation
+   * @default "ease-out"
+   */
+  easing?: TextTickerEasing;
+
+  /**
+   * Speed multiplier for random character changes (higher = more frequent changes)
+   * @default 1
+   */
+  randomChangeSpeed?: number;
+
+  /**
+   * Direction for revealing the target text
+   * @default "left-to-right"
+   */
+  revealDirection?: TextTickerRevealDirection;
+
+  /**
+   * Duration in milliseconds for each character's scramble phase (deterministic mode).
+   * When set, switches from probabilistic to deterministic per-character timing.
+   */
+  scrambleDuration?: number;
+
+  /**
+   * Delay in milliseconds between each character starting its animation.
+   * Only used when scrambleDuration is set.
+   * @default 50
+   */
+  staggerDelay?: number;
+
+  /**
+   * Callback function called when animation completes
+   */
+  onCompleted?: () => void;
+}
+```
+
+And the return value of the `useTextTicker` hook is the following:
+
+```tsx
+export interface UseTextTickerResult {
+  /**
+   * The current text being displayed
+   */
+  text: string;
+
+  /**
+   * Function to start the animation
+   */
+  start: () => void;
+
+  /**
+   * Function to stop the animation while keeping the current text
+   */
+  stop: () => void;
+
+  /**
+   * Function to reset the animation to the initial text
+   */
+  reset: () => void;
+
+  /**
+   * Whether the animation is currently running
+   */
+  isAnimating: boolean;
+}
+```
+
+### Example
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Stack, Title } from '@mantine/core';
+import { useInViewport } from '@mantine/hooks';
+
+function Demo() {
+  const { ref, inViewport } = useInViewport();
+
+  return (
+    <Stack w={'100%'} align="center" ref={ref}>
+      <Title order={1}>Welcome</Title>
+      <TextAnimate.TextTicker
+        fs="italic"
+        c="violet"
+        style={{
+          textShadow: '0 0 10px rgba(255, 255, 255, 0.5)',
+        }}
+        initialText="random"
+        speed={0.05}
+        characterSet="custom"
+        customCharacters="*"
+        revealDirection="center-out"
+        value="Amazing TextTicker component for Mantine UI Library"
+        animate={inViewport}
+      />
+    </Stack>
+  );
+}
+```
+
+## TextAnimate.Gradient
+
+The `TextAnimate.Gradient` component displays text with an animated gradient background. It accepts an array of Mantine colors and animates the gradient via `background-clip: text`.
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Center } from '@mantine/core';
+
+function Demo() {
+  return (
+    <Center>
+      <TextAnimate.Gradient
+        colors={['#ff6b6b', '#ffd93d', '#6bcb77', '#4d96ff', '#ff6b6b']}
+        fz={48}
+        fw={700}
+      >
+        Mantine Gradient Text
+      </TextAnimate.Gradient>
+    </Center>
+  );
+}
+```
+
+## TextAnimate.Highlight
+
+The `TextAnimate.Highlight` component creates an animated highlighter marker effect on text. It uses a CSS animation to sweep a colored background from left to right, simulating a text highlighter pen.
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Center } from '@mantine/core';
+
+function Demo() {
+  return (
+    <Center>
+      <TextAnimate.Highlight
+        fz={48}
+        fw={700}
+      >
+        Highlighted Text
+      </TextAnimate.Highlight>
+    </Center>
+  );
+}
+```
+
+## TextAnimate.RotatingText
+
+The `TextAnimate.RotatingText` component cycles through an array of text strings with smooth enter/exit animations. It supports multiple transition variants (slide, fade, blur) and is designed to be used inline alongside static text.
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Center } from '@mantine/core';
+
+function Demo() {
+  return (
+    <Center h={100}>
+      <span style={{ fontSize: 32, fontWeight: 700 }}>
+        I love{' '}
+        <TextAnimate.RotatingText
+          values={["React","Mantine","TypeScript"]}
+          fz={32}
+          fw={700}
+          c="blue"
+        />
+      </span>
+    </Center>
+  );
+}
+```
+
+### useRotatingText() hook
+
+The `TextAnimate.RotatingText` is built by using the `useRotatingText` hook.
+
+```tsx
+import { useRotatingText } from '@gfazioli/mantine-text-animate';
+import { Button, Center, Group, Stack, Text } from '@mantine/core';
+
+const values = ['Hello', 'Bonjour', 'Ciao', 'Hola', 'Hallo'];
+
+function Demo() {
+  const { currentText, currentIndex, isTransitioning, start, stop, reset } = useRotatingText({
+    values,
+    interval: 2000,
+    animate: false,
+  });
+
+  return (
+    <Center h={120}>
+      <Stack align="center">
+        <Group>
+          <Button onClick={start}>Start</Button>
+          <Button onClick={stop}>Stop</Button>
+          <Button onClick={reset}>Reset</Button>
+        </Group>
+        <Text fz={32} fw={700}>
+          {currentText}
+        </Text>
+        <Text size="sm" c="dimmed">
+          Index: {currentIndex} | Transitioning: {isTransitioning ? 'yes' : 'no'}
+        </Text>
+      </Stack>
+    </Center>
+  );
+}
+```
+
+The interface of the `useRotatingText` hook is the following:
+
+```tsx
+export interface RotatingTextBaseProps {
+  /**
+   * Array of text strings to rotate through
+   */
+  values: string[];
+
+  /**
+   * Whether the rotation animation is active
+   * @default true
+   */
+  animate?: boolean;
+
+  /**
+   * Time in milliseconds each text stays visible before rotating
+   * @default 3000
+   */
+  interval?: number;
+
+  /**
+   * Animation speed multiplier (higher = faster transition)
+   * @default 1
+   */
+  speed?: number;
+
+  /**
+   * Callback fired when the text rotates to a new index
+   */
+  onCycle?: (index: number) => void;
+}
+```
+
+And the return value of the `useRotatingText` hook is the following:
+
+```tsx
+export interface UseRotatingTextResult {
+  /**
+   * Index of the currently displayed text
+   */
+  currentIndex: number;
+
+  /**
+   * The currently displayed text
+   */
+  currentText: string;
+
+  /**
+   * Index of the next text to display
+   */
+  nextIndex: number;
+
+  /**
+   * The next text to display
+   */
+  nextText: string;
+
+  /**
+   * Whether a transition animation is in progress
+   */
+  isTransitioning: boolean;
+
+  /**
+   * Callback to attach to the entering element's onAnimationEnd
+   */
+  onTransitionEnd: () => void;
+
+  /**
+   * Start the rotation
+   */
+  start: () => void;
+
+  /**
+   * Stop the rotation
+   */
+  stop: () => void;
+
+  /**
+   * Reset to the first text
+   */
+  reset: () => void;
+}
+```
+
+## TextAnimate.SplitFlap
+
+The `TextAnimate.SplitFlap` component recreates the classic airport/train station split-flap display (Solari board). Each character flips through the character set in order until reaching its target, with a 3D CSS flip animation.
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Center, Stack, Switch } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+
+function Demo() {
+  const [animated, { toggle }] = useDisclosure();
+
+  return (
+    <Center h={200}>
+      <Stack align="center">
+        <Switch size="xl" checked={animated} onLabel="ON" offLabel="OFF" onChange={toggle} />
+        <TextAnimate.SplitFlap value="FLIGHT 42"
+          fz={32}
+          animate={animated}
+        />
+      </Stack>
+    </Center>
+  );
+}
+```
+
+### useSplitFlap() hook
+
+The `TextAnimate.SplitFlap` is built by using the `useSplitFlap` hook.
+
+```tsx
+import { useSplitFlap } from '@gfazioli/mantine-text-animate';
+import { Button, Divider, Group, Stack, Text } from '@mantine/core';
+
+function Demo() {
+  const { characters, isAnimating, start, stop, reset } = useSplitFlap({
+    value: 'HELLO',
+    speed: 1,
+    animate: false,
+  });
+
+  return (
+    <Stack w={'100%'}>
+      <Text>{isAnimating ? 'Flipping...' : 'Done'}</Text>
+      <Group>
+        <Button size="xs" onClick={start}>Start</Button>
+        <Button size="xs" onClick={stop}>Stop</Button>
+        <Button size="xs" onClick={reset}>Reset</Button>
+      </Group>
+      <Divider />
+      <Text fz={32} ff="monospace" fw={700}>
+        {characters.map((c) => c.current).join('')}
+      </Text>
+    </Stack>
+  );
+}
+```
+
+### Styles API
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Center, Stack, Switch } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+
+function Demo() {
+  const [animated, { toggle }] = useDisclosure();
+
+  return (
+    <Center h={200}>
+      <Stack align="center">
+        <Switch size="xl" checked={animated} onLabel="ON" offLabel="OFF" onChange={toggle} />
+        <TextAnimate.SplitFlap fz={32} value="HELLO" animate={animated} />
+      </Stack>
+    </Center>
+  );
+}
+```
+
+## TextAnimate.Morphing
+
+The `TextAnimate.Morphing` component creates fluid text transitions between two strings. It uses the Longest Common Subsequence (LCS) algorithm to identify shared characters — common characters smoothly move to their new positions, while removed characters fade out and new characters fade in. Requires a monospace font for accurate positioning (uses `ch` units).
+
+```tsx
+import { TextAnimate } from '@gfazioli/mantine-text-animate';
+import { Center, Stack, TextInput } from '@mantine/core';
+import { useState } from 'react';
+
+function Demo() {
+  const [text, setText] = useState('Hello World');
+
+  return (
+    <Center h={200}>
+      <Stack align="center" w="100%">
+        <TextInput
+          label="Type to morph"
+          value={text}
+          onChange={(e) => setText(e.currentTarget.value)}
+          w={300}
+        />
+        <TextAnimate.Morphing fz={32} fw={700} value={text} speed={1} />
+      </Stack>
+    </Center>
+  );
+}
+```
+
+### useMorphing() hook
+
+The `TextAnimate.Morphing` is built by using the `useMorphing` hook.
+
+```tsx
+import { useMorphing } from '@gfazioli/mantine-text-animate';
+import { Button, Divider, Group, Stack, Text, Box } from '@mantine/core';
+import { useState } from 'react';
+
+const words = ['Hello', 'World', 'Mantine', 'Morphing'];
+
+function Demo() {
+  const [index, setIndex] = useState(0);
+  const value = words[index];
+  const { characters, width, isAnimating } = useMorphing({
+    value,
+    speed: 1,
+  });
+
+  return (
+    <Stack w={'100%'}>
+      <Text>{isAnimating ? 'Morphing...' : 'Done'}</Text>
+      <Group>
+        <Button size="xs" onClick={() => setIndex((i) => (i + 1) % words.length)}>
+          Next Word
+        </Button>
+      </Group>
+      <Divider />
+      <Box
+        style={{
+          position: 'relative',
+          display: 'inline-block',
+          width: `${width}ch`,
+          height: '1.2em',
+          fontFamily: 'monospace',
+          fontSize: 32,
+          fontWeight: 700,
+        }}
+      >
+        {characters.map((char) => (
+          <Text
+            key={char.key}
+            component="span"
+            style={{
+              position: 'absolute',
+              left: `${char.toX}ch`,
+              top: 0,
+              transition: 'all 1s ease',
+              opacity: char.state === 'exiting' ? 0 : 1,
+            }}
+          >
+            {char.char}
+          </Text>
+        ))}
+      </Box>
+    </Stack>
+  );
+}
+```
+
+## Props
+
+### Gradient props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `animate` | `boolean` | `true` | Whether the gradient animation is active |
+| `children` | `React.ReactNode` | required | The text content to display with gradient |
+| `colors` | `DefaultMantineColor[]` | required | Array of color values for the gradient — accepts Mantine color names or CSS values @example ['red', '#00ff00', 'blue'] |
+| `direction` | `number` | `90` | Gradient direction in degrees |
+| `speed` | `number` | `1` | Animation speed multiplier (higher = faster) |
+
+### Highlight props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `animate` | `boolean` | `true` | Whether the highlight animation is active |
+| `children` | `React.ReactNode` | required | The text content to display with highlight |
+| `color` | `MantineColor` | `'#ffeb3b'` | Highlight color |
+| `highlightHeight` | `string` | `'40%'` | Height of the highlight bar |
+| `highlightOffset` | `string` | `'60%'` | Vertical offset from top |
+| `speed` | `number` | `1` | Animation speed multiplier (higher = faster) |
+
+### Morphing props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `animate` | `boolean` | `true` | Whether the morphing animation is active |
+| `onCompleted` | `() => void` | - | Callback fired when the morphing transition completes |
+| `speed` | `number` | `1` | Transition speed multiplier (higher = faster) |
+| `value` | `string` | required | The current target text to morph to |
+
+### NumberTicker props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `animate` | `boolean` | `true` | Whether the animation should be active |
+| `decimalPlaces` | `number` | `0` | Number of decimal places to display |
+| `delay` | `number` | `0` | Delay before starting the animation in seconds |
+| `easing` | `NumberTickerEasing` | `"ease-out"` | Easing function for the animation |
+| `formatValue` | `(value: number) => string` | - | Custom format function that overrides the default Intl.NumberFormat. When provided, this function is used to format the displayed value. @param value The current numeric value @returns The formatted string representation |
+| `onCompleted` | `() => void` | - | Callback function called when animation completes |
+| `prefix` | `React.ReactNode` | - | Content to display before the number |
+| `speed` | `number` | `1` | Animation speed multiplier (higher = faster) |
+| `startValue` | `number` | `0` | The initial value to start from |
+| `suffix` | `React.ReactNode` | - | Content to display after the number |
+| `value` | `number` | required | The target value to animate to |
+
+### RotatingText props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `animate` | `boolean` | `true` | Whether the rotation animation is active |
+| `animation` | `RotatingTextAnimation` | `'slideUp'` | Animation variant for the transition |
+| `interval` | `number` | `3000` | Time in milliseconds each text stays visible before rotating |
+| `onCycle` | `(index: number) => void` | - | Callback fired when the text rotates to a new index |
+| `speed` | `number` | `1` | Animation speed multiplier (higher = faster transition) |
+| `values` | `string[]` | required | Array of text strings to rotate through |
+
+### Spinner props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `animate` | `boolean` | `true` | Whether the spinner is currently rotating |
+| `charOffset` | `number` | `0` | Character offset in degrees (0-360) |
+| `children` | `string \| ReactNode[]` | required | The text content to animate. Pass a string for text processing (repeat/reverse), or an array of ReactNode for custom content (repeat/reverse will be skipped). When passing ReactNode[], you must provide an explicit `aria-label`. |
+| `direction` | `"clockwise" \| "counterclockwise"` | `"clockwise"` | The rotation direction |
+| `radius` | `MantineRadius \| number` | `"md"` | The radius of the circle in pixels or Mantine size |
+| `repeatCount` | `number` | `1` | Number of times to repeat the text (only used if repeatText is true) |
+| `repeatText` | `boolean` | `false` | Whether to repeat the text to fill the circle |
+| `reverseText` | `boolean` | `false` | Whether to reverse the text direction |
+| `speed` | `number` | `2` | The rotation speed multiplier (higher = faster) |
+
+### SplitFlap props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `animate` | `boolean` | `true` | Whether the animation should be active |
+| `charHeight` | `string` | `'1.8em'` | Height of each character cell |
+| `charWidth` | `string` | `'1.2em'` | Width of each character cell |
+| `characterSet` | `string` | `'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 '` | Character set to cycle through |
+| `delay` | `number` | `0` | Delay before the animation starts in seconds |
+| `dividerColor` | `MantineColor` | `'rgba(0,0,0,0.3)'` | Color of the horizontal divider line between top and bottom halves. Set to 'transparent' to hide it. |
+| `flipDuration` | `number` | `300` | Duration of each flip in milliseconds |
+| `gap` | `number` | `4` | Gap between characters in px |
+| `onCompleted` | `() => void` | - | Callback fired when all characters have settled |
+| `radius` | `MantineRadius \| number` | `'4px'` | Border radius of each flap card |
+| `speed` | `number` | `1` | Speed multiplier (higher = faster) |
+| `staggerDelay` | `number` | `80` | Delay between each character starting its animation in milliseconds |
+| `textColor` | `MantineColor` | `'#e0e0e0'` | Text color |
+| `value` | `string` | required | The target text to display (will be uppercased) |
+
+### TextTicker props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `animate` | `boolean` | `true` | Whether the animation should be active |
+| `characterSet` | `TextTickerCharacterSet` | `"alphanumeric"` | Character set to use for random characters |
+| `customCharacters` | `string` | `""` | Custom characters to use when characterSet is `custom` |
+| `delay` | `number` | `0` | Delay before starting the animation in seconds |
+| `easing` | `TextTickerEasing` | `"ease-out"` | Easing function for the animation |
+| `initialText` | `TextTickerInitialDisplay` | `"random"` | Initial text display option - `none`: Display nothing until animation starts - `random`: Display random characters until animation starts - `target`: Display the target text immediately |
+| `onCompleted` | `() => void` | - | Callback function called when animation completes |
+| `randomChangeSpeed` | `number` | `1` | Speed multiplier for random character changes (higher = more frequent changes) |
+| `revealDirection` | `TextTickerRevealDirection` | `"left-to-right"` | Direction for revealing the target text |
+| `scrambleDuration` | `number` | - | When set, enables "scramble" mode: each character cycles through random characters for exactly this duration (in ms) before settling on the target. This replaces the default probabilistic reveal with a deterministic per-character timer. @example 800 |
+| `speed` | `number` | `1` | Animation speed multiplier (higher = faster) |
+| `staggerDelay` | `number` | `50` | Delay in milliseconds between each character starting its scramble animation. Only used when `scrambleDuration` is set. Creates a wave-like "decryption" effect from the reveal direction. |
+| `value` | `string` | required | The target text to animate to |
+
+### Typewriter props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `animate` | `boolean` | `true` | Controls if the animation is running (`true`) or reset (false) |
+| `cursorChar` | `React.ReactNode` | `"\|"` | The cursor character or ReactNode |
+| `delay` | `number` | `2000` | The delay between text changes in milliseconds (when using multiple texts) |
+| `leftSection` | `React.ReactNode` | - | The left section to display before the text |
+| `loop` | `boolean` | `true` | Whether to loop through the texts |
+| `multiline` | `boolean` | `false` | Whether to display text in multiple lines |
+| `onCharType` | `(char: string, index: number) => void` | - | Callback function called for each character typed @param char The character that was typed @param index The index of the character in the current text |
+| `onTypeEnd` | `() => void` | - | Callback function to be called when the typing animation ends |
+| `onTypeLoop` | `() => void` | - | Callback function to be called when the typing animation is looped and the animation is about to start again |
+| `pauseAt` | `Record<number, number>` | - | Map of character indices to custom pause durations (in milliseconds) The typing will pause for the specified duration at the given character index @example { 5: 1000, 10: 500 } — pause 1s after char 5, 500ms after char 10 |
+| `soundVolume` | `number` | `0.3` | Volume of the typing sound (0 to 1) |
+| `speed` | `number` | `1` | Animation speed multiplier (higher = faster) |
+| `value` | `string \| string[]` | required | The text or array of texts to display in typewriter effect |
+| `withBlink` | `boolean` | `true` | Whether the cursor should blink |
+| `withCursor` | `boolean` | `true` | Whether to show a cursor |
+| `withSound` | `boolean` | `false` | Whether to play a mechanical keyboard click sound on each character typed Uses Web Audio API to synthesize sounds. Requires user gesture to start AudioContext. Respects `prefers-reduced-motion`. |
+
+### TextAnimate props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `animate` | `TextAnimateAnimationDirection` | `undefined (no animation)` | Controls the animation direction - `in`: Animate elements in (appear) - `out`: Animate elements out (disappear) - `static`: Do not animate - `none`: Do not animate |
+| `animateProps` | `TextAnimateAnimateProps` | `Values are chosen to match the selected animation variant.` | Animation properties to control intensity of animations |
+| `animation` | `TextAnimateAnimationVariant` | `"fade"` | The animation preset to use |
+| `by` | `TextAnimateAnimationType` | `"word"` | How to split the text for animation |
+| `children` | `string` | required | The text content to animate |
+| `delay` | `number` | `0` | The delay before the animation starts (in seconds) |
+| `duration` | `number` | `0.3` | The duration of the animation (in seconds) |
+| `loopDelay` | `number` | `2000` | Delay in milliseconds between loop phases (in→pause→out→pause→in) Only used when `animate="loop"` |
+| `onAnimationComplete` | `(animate: "in" \| "out") => void` | - | Callback function called when all segments have completed their animation @param animate The direction of the animation |
+| `onAnimationEnd` | `(animate: "in" \| "out") => void` | - | Callback function to be called when the animation ends @param animate The direction of the animation |
+| `onAnimationStart` | `(animate: "in" \| "out") => void` | - | Callback function to be called when the animation starts @param animate The direction of the animation |
+| `segmentClassName` | `string` | - | The class name to be applied to each segment |
+| `segmentDelay` | `number` | `Based on animation type (0.03-0.06)` | The delay between each segment's animation (in seconds) This controls the staggered timing between segments |
+| `trigger` | `TextAnimateTrigger` | `"mount"` | Trigger mode for animation - `mount`: Animate on mount (default, preserves v2 behavior) - `inView`: Animate when element enters the viewport via IntersectionObserver - `manual`: Do not auto-animate; control via `animate` prop only |
+| `triggerOptions` | `TextAnimateTriggerOptions` | - | Options for IntersectionObserver when trigger is "inView" |
+
+## Styles API reference
+
+### TextAnimate Styles API reference
+
+**TextAnimate selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-TextAnimate-root` | Root element |
+| segment | `.mantine-TextAnimate-segment` | Segment element |
+
+**TextAnimate CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--text-animate-translation-distance` | Controls animation `translateDistance` |
+| root | `--text-animate-blur-amount` | Controls animation `blurAmount` |
+| root | `--text-animate-scale-amount` | Controls animation `scaleAmount` |
+
+### Typewriter Styles API reference
+
+**Typewriter selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-Typewriter-root` | Root element |
+| cursor | `.mantine-Typewriter-cursor` | Cursor element |
+
+### Spinner Styles API reference
+
+**Spinner selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-Spinner-root` | Root element |
+| char | `.mantine-Spinner-char` | Character element |
+| container | `.mantine-Spinner-container` | Container element |
+
+**Spinner CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--text-animate-spinner-radius` | Controls animation `radius` |
+| root | `--text-animate-spinner-speed` | Controls animation `speed` |
+| root | `--text-animate-spinner-char-offset` | Controls animation `charOffset` |
+
+### NumberTicker Styles API reference
+
+**NumberTicker selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-NumberTicker-root` | Root element |
+
+**NumberTicker CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--number-ticker-animation-duration` | Controls the animation duration based on `speed` |
+| root | `--number-ticker-animation-delay` | Controls the animation delay based on `delay` |
+
+### TextTicker Styles API reference
+
+**TextTicker selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-TextTicker-root` | Root element |
+
+**TextTicker CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--text-ticker-animation-duration` | Controls the animation duration based on `speed` |
+| root | `--text-ticker-animation-delay` | Controls the animation delay based on `delay` |
+
+### Gradient Styles API reference
+
+**Gradient selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-Gradient-root` | Root element |
+
+**Gradient CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--text-animate-gradient-speed` | Controls animation `speed` |
+| root | `--text-animate-gradient-direction` | Controls gradient `direction` in degrees |
+| root | `--text-animate-gradient-end-x` | Computed X end position for the animation based on `direction` |
+| root | `--text-animate-gradient-end-y` | Computed Y end position for the animation based on `direction` |
+
+### Highlight Styles API reference
+
+**Highlight selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-Highlight-root` | Root element |
+
+**Highlight CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--text-animate-highlight-color` | Controls the highlight `color` |
+| root | `--text-animate-highlight-speed` | Controls the animation `speed` |
+| root | `--text-animate-highlight-height` | Controls the highlight bar `highlightHeight` |
+| root | `--text-animate-highlight-offset` | Controls the vertical `highlightOffset` from top |
+
+### SplitFlap Styles API reference
+
+**SplitFlap selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-SplitFlap-root` | Root element — flex container for all characters |
+| character | `.mantine-SplitFlap-character` | Individual character container with perspective |
+| charTop | `.mantine-SplitFlap-charTop` | Top half of the character (static) |
+| charBottom | `.mantine-SplitFlap-charBottom` | Bottom half of the character (static) |
+| flapTop | `.mantine-SplitFlap-flapTop` | Flipping top flap (animated) |
+| flapBottom | `.mantine-SplitFlap-flapBottom` | Flipping bottom flap (animated) |
+
+**SplitFlap CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--text-animate-split-flap-bg` | Controls the flap background color (`bg`) |
+| root | `--text-animate-split-flap-color` | Controls the flap text color (`textColor`) |
+| root | `--text-animate-split-flap-gap` | Controls the gap between characters (`gap`) |
+| root | `--text-animate-split-flap-flip-duration` | Controls the flip animation duration (`flipDuration`) |
+| root | `--text-animate-split-flap-char-width` | Controls character width (`charWidth`) |
+| root | `--text-animate-split-flap-char-height` | Controls character height (`charHeight`) |
+| root | `--text-animate-split-flap-radius` | Controls the border radius of each flap card (`radius`) |
+| root | `--text-animate-split-flap-divider-color` | Controls the color of the horizontal divider line (`dividerColor`) |
+
+### Morphing Styles API reference
+
+**Morphing selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-Morphing-root` | Root element — positioned container for morphing characters |
+| character | `.mantine-Morphing-character` | Individual character span with absolute positioning |
+
+**Morphing CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--text-animate-morphing-speed` | Controls the transition `speed` |
+
+### RotatingText Styles API reference
+
+**RotatingText selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-RotatingText-root` | Root element — inline container with overflow hidden |
+| text | `.mantine-RotatingText-text` | Static text element (visible when not transitioning) |
+| entering | `.mantine-RotatingText-entering` | Entering text element (during transition) |
+| exiting | `.mantine-RotatingText-exiting` | Exiting text element (during transition) |
+
+**RotatingText CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--text-animate-rotating-speed` | Controls the transition animation `speed` |
+
+## Upgrade guide
+
+This page collects the **breaking changes** and **migration steps** for each major version of `@gfazioli/mantine-text-animate`. If you are starting a new project, you can skip this page — everything here is about updating existing code from an older version.
+
+New features introduced in a release (that do not break anything) are **not** listed here. See the [GitHub Releases](https://github.com/gfazioli/mantine-text-animate/releases) page or the newsletter for the full changelog.
+
+## v3
+
+v3.0.0 introduces new features and breaking changes:
+
+### Breaking changes in v3
+
+- **Spinner `children` type**: Now accepts `string | React.ReactNode[]`. When passing a `ReactNode[]`, text processing (repeat/reverse) is skipped and you must provide an explicit `aria-label`.
+- **`speed` prop semantics**: The `speed` prop on Typewriter, Gradient, and Highlight now works as a multiplier — higher values mean faster animation (consistent with all other components). Previous behavior was inverted (higher = slower). Default values changed: Typewriter `0.03` → `1`, Gradient `3` → `1`. If you were using custom `speed` values, invert them (e.g., old `speed={0.01}` on Typewriter ≈ new `speed={3}`).
+
+### New features in v3
+
+- **`onCharType` callback** on Typewriter — called for each character typed with `(char, index)`
+- **`pauseAt` prop** on Typewriter — map of char index → pause duration (ms) for custom pauses
+- **`prefix` / `suffix` props** on NumberTicker — render content before/after the number
+- **`onAnimationComplete` callback** on TextAnimate — fires when all segments finish animating
+- **`trigger` prop** on TextAnimate — `'mount'` (default), `'inView'` (IntersectionObserver), or `'manual'`
+- **`useTextAnimate()` hook** — returns `{ animate, setAnimate, replay, isAnimating, key, onAnimationComplete }`
+- **`TextAnimate.Gradient`** compound component — animated gradient text via `background-clip: text`
+- **`animate="loop"`** on TextAnimate — automatic in→pause→out→pause cycle with configurable `loopDelay`
+- **`withSound` prop** on Typewriter — synthesized mechanical keyboard click via Web Audio API
+- **`formatValue` prop** on NumberTicker — override the default `Intl.NumberFormat` formatting
+- **Scramble mode** on TextTicker — deterministic per-character scramble via `scrambleDuration` and `staggerDelay`
+- **`TextAnimate.Highlight`** compound component — animated highlighter marker effect (CSS-only)
+- **`TextAnimate.SplitFlap`** compound component — airport departure board (Solari board) 3D flip display
+- **`TextAnimate.Morphing`** compound component — fluid text transitions using LCS algorithm
+- **`TextAnimate.RotatingText`** compound component — animated text carousel with slide/fade/blur transitions

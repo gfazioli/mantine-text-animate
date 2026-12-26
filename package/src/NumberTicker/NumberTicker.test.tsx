@@ -1,8 +1,9 @@
 import { render } from '@mantine-tests/core';
 import { MantineProvider } from '@mantine/core';
-import { render as renderInProvider } from '@testing-library/react';
+import { act, render as renderInProvider, renderHook } from '@testing-library/react';
 import React from 'react';
 import { NumberTicker } from './NumberTicker';
+import { useNumberTicker } from './use-number-ticker';
 
 // A stable wrapper: the rerender of @mantine-tests/core's render mounts the tree again
 function Provider({ children }: { children: React.ReactNode }) {
@@ -101,5 +102,90 @@ describe('NumberTicker with prefers-reduced-motion', () => {
 
     expect(text()).toBe('250');
     expect(onCompleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the final value once when animate turns true in the same update as value', () => {
+    mockReducedMotion(true);
+    const onCompleted = jest.fn();
+    const { container, rerender } = renderInProvider(
+      <NumberTicker value={100} startValue={0} animate={false} onCompleted={onCompleted} />,
+      { wrapper: Provider }
+    );
+    const text = () => container.querySelector('[aria-live="polite"]')?.textContent;
+
+    expect(text()).toBe('0');
+
+    rerender(<NumberTicker value={250} startValue={0} animate onCompleted={onCompleted} />);
+
+    expect(text()).toBe('250');
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the final value once when animate turns true in the same update as startValue', () => {
+    mockReducedMotion(true);
+    const onCompleted = jest.fn();
+    const { container, rerender } = renderInProvider(
+      <NumberTicker value={100} startValue={0} animate={false} onCompleted={onCompleted} />,
+      { wrapper: Provider }
+    );
+    const text = () => container.querySelector('[aria-live="polite"]')?.textContent;
+
+    expect(text()).toBe('0');
+
+    rerender(<NumberTicker value={100} startValue={40} animate onCompleted={onCompleted} />);
+
+    expect(text()).toBe('100');
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('completes at once when start() is called under reduced motion', () => {
+    mockReducedMotion(true);
+    const onCompleted = jest.fn();
+    const { result } = renderHook(() =>
+      useNumberTicker({ value: 100, startValue: 0, animate: false, onCompleted })
+    );
+
+    expect(result.current.text).toBe('0');
+    expect(result.current.isAnimating).toBe(false);
+
+    act(() => {
+      result.current.start();
+    });
+
+    expect(result.current.text).toBe('100');
+    expect(result.current.isAnimating).toBe(false);
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a delayed count still in flight when start() runs after reduced motion is requested', () => {
+    jest.useFakeTimers();
+    try {
+      mockReducedMotion(false);
+      const onCompleted = jest.fn();
+      const { result } = renderHook(() =>
+        useNumberTicker({ value: 100, startValue: 0, delay: 1, onCompleted })
+      );
+
+      expect(result.current.text).toBe('0');
+      expect(result.current.isAnimating).toBe(true);
+
+      mockReducedMotion(true);
+      act(() => {
+        result.current.start();
+      });
+
+      expect(result.current.text).toBe('100');
+      expect(result.current.isAnimating).toBe(false);
+      expect(onCompleted).toHaveBeenCalledTimes(1);
+
+      act(() => {
+        jest.advanceTimersByTime(5000);
+      });
+
+      expect(result.current.text).toBe('100');
+      expect(onCompleted).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

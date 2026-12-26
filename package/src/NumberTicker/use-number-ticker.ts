@@ -233,6 +233,20 @@ export function useNumberTicker({
 
     // Reset animation state
     startTimeRef.current = 0;
+
+    // Skip animation if user prefers reduced motion
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      setDisplayValue(toValue);
+      setIsAnimating(false);
+      animationCompletedRef.current = true;
+      onCompleted?.();
+      return;
+    }
+
     animationCompletedRef.current = false;
     setIsAnimating(true);
 
@@ -267,18 +281,6 @@ export function useNumberTicker({
   useEffect(() => {
     if (isFirstRenderRef.current) {
       isFirstRenderRef.current = false;
-
-      // Skip animation if user prefers reduced motion
-      const prefersReducedMotion =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-      if (prefersReducedMotion && animate) {
-        setDisplayValue(value);
-        animationCompletedRef.current = true;
-        onCompleted?.();
-        return;
-      }
 
       setDisplayValue(startValue);
 

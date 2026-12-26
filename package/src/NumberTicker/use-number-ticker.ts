@@ -218,6 +218,20 @@ export function useNumberTicker({
 
   // Start animation from a specific value to a target
   const startAnimationFrom = (fromValue: number, toValue: number) => {
+    // Skip animation if user prefers reduced motion, even when a count is already in flight
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      cleanupAnimation();
+      setDisplayValue(toValue);
+      setIsAnimating(false);
+      animationCompletedRef.current = true;
+      onCompleted?.();
+      return;
+    }
+
     // Don't restart if already animating to the same target (epsilon for float safety)
     const epsilon = 1e-10;
     if (
@@ -233,20 +247,6 @@ export function useNumberTicker({
 
     // Reset animation state
     startTimeRef.current = 0;
-
-    // Skip animation if user prefers reduced motion
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (prefersReducedMotion) {
-      setDisplayValue(toValue);
-      setIsAnimating(false);
-      animationCompletedRef.current = true;
-      onCompleted?.();
-      return;
-    }
-
     animationCompletedRef.current = false;
     setIsAnimating(true);
 
@@ -308,6 +308,12 @@ export function useNumberTicker({
         // Important: restart the animation always when animate becomes true
         cleanupAnimation();
         setDisplayValue(startValue); // Reset to the initial value
+
+        // The value-change effect below must not start a second count for props that
+        // changed in the same update as animate
+        prevValueRef.current = value;
+        prevStartValueRef.current = startValue;
+
         startAnimationFrom(startValue, value);
       } else if (isAnimating) {
         // If animate has become false and the animation is in progress, stop it

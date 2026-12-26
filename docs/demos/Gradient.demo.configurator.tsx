@@ -25,15 +25,17 @@ function Wrapper({ color1, color2, color3, color4, color5, ...props }: WrapperPr
   );
 }
 
-const code = `
+const code = ({ color1, color2, color3, color4, color5, ...props }: any) => `
 import { TextAnimate } from '@gfazioli/mantine-text-animate';
 import { Center } from '@mantine/core';
 
 function Demo() {
   return (
     <Center>
-      <TextAnimate.Gradient{{props}}
-        colors={['#ff6b6b', '#ffd93d', '#6bcb77', '#4d96ff', '#ff6b6b']}
+      <TextAnimate.Gradient${Object.entries(props)
+        .map(([name, value]) => ` ${name}={${value}}`)
+        .join('')}
+        colors={['${[color1, color2, color3, color4, color5].join("', '")}']}
         fz={48}
         fw={700}
       >
@@ -77,31 +79,31 @@ export const configurator: MantineDemo = {
       prop: 'color1',
       type: 'color',
       initialValue: '#ff6b6b',
-      libraryValue: '#ff6b6b',
+      libraryValue: '__none__',
     },
     {
       prop: 'color2',
       type: 'color',
       initialValue: '#ffd93d',
-      libraryValue: '#ffd93d',
+      libraryValue: '__none__',
     },
     {
       prop: 'color3',
       type: 'color',
       initialValue: '#6bcb77',
-      libraryValue: '#6bcb77',
+      libraryValue: '__none__',
     },
     {
       prop: 'color4',
       type: 'color',
       initialValue: '#4d96ff',
-      libraryValue: '#4d96ff',
+      libraryValue: '__none__',
     },
     {
       prop: 'color5',
       type: 'color',
       initialValue: '#ff6b6b',
-      libraryValue: '#ff6b6b',
+      libraryValue: '__none__',
     },
   ],
 };

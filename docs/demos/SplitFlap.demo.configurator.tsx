@@ -47,7 +47,7 @@ export const configurator: MantineDemo = {
       prop: 'value',
       type: 'string',
       initialValue: 'FLIGHT 42',
-      libraryValue: 'FLIGHT 42',
+      libraryValue: undefined,
     },
     {
       prop: 'speed',

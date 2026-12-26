@@ -8,7 +8,7 @@ function Demo() {
   const { ref, inViewport } = useInViewport();
 
   const [downloadCount, setDownloadCount] = useState<number>(1266);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (inViewport) {
@@ -117,7 +117,7 @@ function Demo() {
   const { ref, inViewport } = useInViewport();
 
   const [downloadCount, setDownloadCount] = useState<number>(1266);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (inViewport) {

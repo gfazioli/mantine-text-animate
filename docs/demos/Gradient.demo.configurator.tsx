@@ -33,6 +33,7 @@ function Demo() {
   return (
     <Center>
       <TextAnimate.Gradient{{props}}
+        colors={['#ff6b6b', '#ffd93d', '#6bcb77', '#4d96ff', '#ff6b6b']}
         fz={48}
         fw={700}
       >

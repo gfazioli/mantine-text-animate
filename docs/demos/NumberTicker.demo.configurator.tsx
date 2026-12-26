@@ -53,7 +53,7 @@ export const configurator: MantineDemo = {
       prop: 'value',
       type: 'number',
       initialValue: 64,
-      libraryValue: 64,
+      libraryValue: undefined,
       step: 1,
       min: 0,
       max: 100,

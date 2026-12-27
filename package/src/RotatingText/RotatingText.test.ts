@@ -13,7 +13,7 @@ interface Target {
   attributes: Record<string, string>;
 }
 
-interface AnimationCandidate {
+interface DeclarationCandidate {
   value: string;
   important: boolean;
   /** (0, b, 0) specificity: classes and attribute selectors share the b column */
@@ -54,12 +54,16 @@ function selectorMatches(selector: string, target: Target): boolean {
   return classNames.every((name) => target.classNames.includes(name));
 }
 
-/** Candidates for `animation` in cascade order: important, specificity, then source order. */
-function animationCandidates(target: Target, reducedMotion: boolean): AnimationCandidate[] {
-  const candidates: AnimationCandidate[] = [];
+/** Candidates for a property in cascade order: important, specificity, then source order. */
+function declarationCandidates(
+  target: Target,
+  property: string,
+  reducedMotion: boolean
+): DeclarationCandidate[] {
+  const candidates: DeclarationCandidate[] = [];
   let position = 0;
 
-  root.walkDecls('animation', (declaration) => {
+  root.walkDecls(property, (declaration) => {
     position += 1;
     const parentNode = declaration.parent;
     if (!parentNode || parentNode.type !== 'rule') return;
@@ -76,7 +80,7 @@ function animationCandidates(target: Target, reducedMotion: boolean): AnimationC
 
     candidates.push({
       value: declaration.value,
-      important: declaration.important,
+      important: Boolean(declaration.important),
       specificity: Math.max(...matching.map(selectorSpecificity)),
       order: position,
       reducedMotion: inReducedMotion,
@@ -96,10 +100,13 @@ const target = (className: string, animation: string): Target => ({
   attributes: { 'data-rotating-text-animation': animation },
 });
 
+const winningDeclaration = (t: Target, property: string, reducedMotion: boolean) =>
+  declarationCandidates(t, property, reducedMotion)[0];
+
 describe('RotatingText.module.css', () => {
   it.each(ANIMATIONS)('keeps the %s transition animation without reduced motion', (animation) => {
     for (const className of CLASS_NAMES) {
-      const winner = animationCandidates(target(className, animation), false)[0];
+      const winner = winningDeclaration(target(className, animation), 'animation', false);
       expect(winner).toMatchObject({ reducedMotion: false });
       expect(winner?.value).toMatch(/^rotate-(in|out)-/);
     }
@@ -107,7 +114,7 @@ describe('RotatingText.module.css', () => {
 
   it.each(ANIMATIONS)('swaps without the %s animation under reduced motion', (animation) => {
     for (const className of CLASS_NAMES) {
-      const winner = animationCandidates(target(className, animation), true)[0];
+      const winner = winningDeclaration(target(className, animation), 'animation', true);
       expect(winner).toMatchObject({ value: 'none', reducedMotion: true });
     }
   });
@@ -115,12 +122,27 @@ describe('RotatingText.module.css', () => {
   it('gives the reduced-motion rule at least the specificity of the rules it overrides', () => {
     for (const animation of ANIMATIONS) {
       for (const className of CLASS_NAMES) {
-        const candidates = animationCandidates(target(className, animation), true);
+        const candidates = declarationCandidates(target(className, animation), 'animation', true);
         const animationRule = candidates.find((candidate) => !candidate.reducedMotion);
         const reducedMotionRule = candidates.find((candidate) => candidate.reducedMotion);
         expect(reducedMotionRule).toBeDefined();
         expect(reducedMotionRule!.specificity).toBeGreaterThanOrEqual(animationRule!.specificity);
       }
     }
+  });
+
+  it('hides the leaving word under reduced motion', () => {
+    const exiting = target('exiting', 'slideUp');
+    const entering = target('entering', 'slideUp');
+
+    expect(winningDeclaration(exiting, 'display', true)).toMatchObject({
+      value: 'none',
+      reducedMotion: true,
+    });
+    expect(winningDeclaration(entering, 'display', true)?.value).toBe('inline-block');
+    expect(winningDeclaration(exiting, 'display', false)).toMatchObject({
+      value: 'inline-block',
+      reducedMotion: false,
+    });
   });
 });

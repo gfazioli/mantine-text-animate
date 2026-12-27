@@ -396,8 +396,14 @@ export const TextAnimate = polymorphicFactory<TextAnimateFactory>((_props) => {
   const prefersReducedMotion =
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Reset counter when effective animation direction changes (includes loop phase transitions)
-  const prevEffectiveRef = useRef(effectiveAnimate);
+  // Reset counter when effective animation direction changes (includes loop phase transitions).
+  // Under reduced motion the CSS animation never fires onAnimationEnd, so the direction shown
+  // on mount has to run through the effect as well or onAnimationComplete is never called.
+  const prevEffectiveRef = useRef<TextAnimateAnimationDirection>(
+    prefersReducedMotion && (effectiveAnimate === 'in' || effectiveAnimate === 'out')
+      ? undefined
+      : effectiveAnimate
+  );
   useEffect(() => {
     if (effectiveAnimate !== prevEffectiveRef.current) {
       completedCountRef.current = 0;
@@ -406,7 +412,9 @@ export const TextAnimate = polymorphicFactory<TextAnimateFactory>((_props) => {
       if (prefersReducedMotion) {
         // CSS animations are disabled — short-circuit: fire completion synchronously
         setIsAnimating(false);
-        onAnimationComplete?.(effectiveAnimate as 'in' | 'out');
+        if (effectiveAnimate === 'in' || effectiveAnimate === 'out') {
+          onAnimationComplete?.(effectiveAnimate);
+        }
         if (animate === 'loop') {
           const delayMs = loopDelay ?? 2000;
           if (loopTimerRef.current) {

@@ -183,6 +183,52 @@ describe('TextAnimate', () => {
   });
 });
 
+describe('TextAnimate with prefers-reduced-motion', () => {
+  const originalMatchMedia = window.matchMedia;
+
+  const mockReducedMotion = (prefersReducedMotion: boolean) => {
+    window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+      matches: prefersReducedMotion && query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      onchange: null,
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    }));
+  };
+
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia;
+  });
+
+  it.each(['in', 'out'] as const)('completes on mount when animate="%s"', (animate) => {
+    mockReducedMotion(true);
+    const onAnimationComplete = jest.fn();
+    render(
+      <TextAnimate animate={animate} by="text" onAnimationComplete={onAnimationComplete}>
+        Hello
+      </TextAnimate>
+    );
+
+    expect(onAnimationComplete).toHaveBeenCalledTimes(1);
+    expect(onAnimationComplete).toHaveBeenCalledWith(animate);
+  });
+
+  it('does not complete on mount when animate is static', () => {
+    mockReducedMotion(true);
+    const onAnimationComplete = jest.fn();
+    render(
+      <TextAnimate animate="static" by="text" onAnimationComplete={onAnimationComplete}>
+        Hello
+      </TextAnimate>
+    );
+
+    expect(onAnimationComplete).not.toHaveBeenCalled();
+  });
+});
+
 describe('TextAnimate.NumberTicker', () => {
   it('renders prefix and suffix', () => {
     const { container } = render(

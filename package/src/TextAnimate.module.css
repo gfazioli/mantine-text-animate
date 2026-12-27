@@ -13,6 +13,20 @@
   font: inherit;
 }
 
+/* With by="character" every character is its own inline-block segment, so the browser
+   may break a line between any two of them. A word's characters share one nowrap
+   inline-block, and the spaces between words stay inline, so lines break between words
+   where plain text breaks them. */
+.word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.segment.space {
+  display: inline;
+  white-space: inherit;
+}
+
 /* Base styles */
 .segment {
   display: inline-block;

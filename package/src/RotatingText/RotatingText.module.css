@@ -230,8 +230,10 @@
 /* Reduced motion: instant swap, no animation */
 @media (prefers-reduced-motion: reduce) {
   .exiting,
-  .entering {
-    animation: none;
+  .entering,
+  .exiting[data-rotating-text-animation],
+  .entering[data-rotating-text-animation] {
+    animation: none !important;
   }
 
   .exiting {

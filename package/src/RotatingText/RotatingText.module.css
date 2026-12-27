@@ -1,25 +1,17 @@
 .root {
   --text-animate-rotating-speed: 0.5s;
 
-  position: relative;
-  display: inline-flex;
+  display: inline-grid;
   align-items: center;
   overflow: hidden;
   vertical-align: bottom;
   height: 1lh;
 }
 
-.text {
-  display: inline-block;
-}
-
-.exiting {
-  position: absolute;
-  left: 0;
-  display: inline-block;
-}
-
+.text,
+.exiting,
 .entering {
+  grid-area: 1 / 1;
   display: inline-block;
 }
 

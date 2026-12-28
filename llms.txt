@@ -2,7 +2,7 @@
 
 > A Mantine component that allows you to animate text with various effects. Additionally, it provides other sub components such as TextAnimate.TextTicker, TextAnimate.Typewriter, TextAnimate.NumberTicker, and TextAnimate.Spinner. You can also use three useful hooks: useTextTicker, useTypewriter, and useNumberTicker.
 
-- Version: 4.0.25
+- Version: 4.1.0
 - Install: `npm install @gfazioli/mantine-text-animate`
 - Import: `import { TextAnimate } from '@gfazioli/mantine-text-animate';`
 - Styles, required once at the root of the application, after `@mantine/core/styles.css`: `import '@gfazioli/mantine-text-animate/styles.css';`
@@ -1217,7 +1217,7 @@ export interface TextTickerBaseProps {
   /**
    * Initial text display option
    * - "none": Display nothing until animation starts
-   * - "random": Display random characters until animation starts
+   * - "random": Display random characters until animation starts (the target text under reduced motion)
    * - "target": Display the target text immediately
    * @default "random"
    */
@@ -1814,7 +1814,7 @@ function Demo() {
 | `customCharacters` | `string` | `""` | Custom characters to use when characterSet is `custom` |
 | `delay` | `number` | `0` | Delay before starting the animation in seconds |
 | `easing` | `TextTickerEasing` | `"ease-out"` | Easing function for the animation |
-| `initialText` | `TextTickerInitialDisplay` | `"random"` | Initial text display option - `none`: Display nothing until animation starts - `random`: Display random characters until animation starts - `target`: Display the target text immediately |
+| `initialText` | `TextTickerInitialDisplay` | `"random"` | Initial text display option - `none`: Display nothing until animation starts - `random`: Display random characters until animation starts (the target text under reduced motion) - `target`: Display the target text immediately |
 | `onCompleted` | `() => void` | - | Callback function called when animation completes |
 | `randomChangeSpeed` | `number` | `1` | Speed multiplier for random character changes (higher = more frequent changes) |
 | `revealDirection` | `TextTickerRevealDirection` | `"left-to-right"` | Direction for revealing the target text |

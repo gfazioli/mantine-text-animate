@@ -84,3 +84,25 @@ describe.each(CASES)('%s with prefers-reduced-motion', (_name, Component: any, d
     expect(onCompleted).not.toHaveBeenCalled();
   });
 });
+
+describe('Morphing with a parent that renders often', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it.each([false, true])('still completes an inline onCompleted (Strict Mode: %s)', (strict) => {
+    jest.useFakeTimers();
+    const onCompleted = jest.fn();
+    const element = () => <Morphing value="ROME" onCompleted={() => onCompleted()} />;
+    const { rerender } = render(element(), { wrapper: Provider, reactStrictMode: strict });
+    // Every 500 ms, twice as often as the 1000 ms morph lasts
+    for (let i = 0; i < 6; i += 1) {
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
+      rerender(element());
+    }
+
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+  });
+});

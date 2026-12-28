@@ -38,7 +38,7 @@ export interface TextTickerBaseProps {
   /**
    * Initial text display option
    * - `none`: Display nothing until animation starts
-   * - `random`: Display random characters until animation starts
+   * - `random`: Display random characters until animation starts (the target text under reduced motion)
    * - `target`: Display the target text immediately
    * @default "random"
    */
@@ -218,6 +218,8 @@ export function useTextTicker({
   const animationCompletedRef = useRef(false);
   const displayTextRef = useRef<string[]>([]);
   const charStartTimesRef = useRef<number[]>([]);
+  const stoppedRef = useRef(false);
+  const prevValueRef = useRef(value);
 
   // Under reduced motion nothing scrambles, so onCompleted is timed apart
   const completion = useDeferredCompletion(() => onCompleted?.());
@@ -248,7 +250,7 @@ export function useTextTicker({
     if (initialText === 'none') {
       return '';
     }
-    if (initialText === 'target') {
+    if (initialText === 'target' || prefersReducedMotion()) {
       return value;
     }
     return generateRandomText();
@@ -460,6 +462,12 @@ export function useTextTicker({
     }
   };
 
+  const showPlaceholder = () => {
+    const initial = generateInitialText();
+    displayTextRef.current = [...initial];
+    setDisplayText(initial);
+  };
+
   const showValue = () => {
     displayTextRef.current = [...value];
     setDisplayText(value);
@@ -468,6 +476,7 @@ export function useTextTicker({
 
   // The reduced-motion reveal: the value at once, onCompleted when the animation would have ended
   const revealAtOnce = () => {
+    stoppedRef.current = false;
     cancelTimers();
     startTimeRef.current = 0;
     setIsAnimating(false);
@@ -478,6 +487,26 @@ export function useTextTicker({
         ? Math.max(0, value.length - 1) * staggerDelay + scrambleDuration
         : 1000 / speed;
     completion.schedule(delay * 1000 + revealMs);
+  };
+
+  // Scramble towards the value of this render
+  const run = () => {
+    // Cancel any existing animation or delay
+    cancelTimers();
+
+    // Reset animation state
+    stoppedRef.current = false;
+    animationCompletedRef.current = false;
+    startTimeRef.current = 0;
+    charStabilityRef.current = Array(value.length).fill(false);
+
+    // Update animation state
+    setIsAnimating(true);
+
+    // Start animation after delay
+    delayTimeoutRef.current = setTimeout(() => {
+      animationFrameRef.current = requestAnimationFrame(animateFrame);
+    }, delay * 1000);
   };
 
   // Start animation
@@ -501,26 +530,15 @@ export function useTextTicker({
       return;
     }
 
-    // Cancel any existing animation or delay
-    cancelTimers();
-
-    // Reset animation state
-    startTimeRef.current = 0;
-    charStabilityRef.current = Array(value.length).fill(false);
-
-    // Update animation state
-    setIsAnimating(true);
-
-    // Start animation after delay
-    delayTimeoutRef.current = setTimeout(() => {
-      animationFrameRef.current = requestAnimationFrame(animateFrame);
-    }, delay * 1000);
+    run();
   };
 
   // Stop animation but keep current text
   const stop = () => {
     // Reset manual start flag
     manualStartRef.current = false;
+    // Or the animate effect would start it again as soon as isAnimating turns false
+    stoppedRef.current = true;
     completion.cancel();
 
     cancelTimers();
@@ -535,11 +553,10 @@ export function useTextTicker({
   const reset = () => {
     // Stop the animation
     stop();
+    stoppedRef.current = false;
 
     // Reset to initial text
-    const initial = generateInitialText();
-    displayTextRef.current = [...initial];
-    setDisplayText(initial);
+    showPlaceholder();
 
     // Reset animation state
     startTimeRef.current = 0;
@@ -552,9 +569,7 @@ export function useTextTicker({
     if (isFirstRenderRef.current) {
       isFirstRenderRef.current = false;
 
-      const initial = generateInitialText();
-      displayTextRef.current = [...initial];
-      setDisplayText(initial);
+      showPlaceholder();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: adding deps would cause animation loops
   }, []);
@@ -573,7 +588,7 @@ export function useTextTicker({
         // If animate became false and animation is running, stop it without reset
         stop();
       }
-    } else if (animate && !isAnimating && !animationCompletedRef.current) {
+    } else if (animate && !isAnimating && !animationCompletedRef.current && !stoppedRef.current) {
       // If animate is still true, but animation is not running and has not been completed
       // (this handles the initial case or when other props change)
       start();
@@ -588,29 +603,25 @@ export function useTextTicker({
       randomOrderRef.current = [];
     }
 
-    // Under reduced motion an animating ticker never goes back to random characters. This
-    // effect runs on mount too, after the one that revealed the value
-    const reduced = prefersReducedMotion();
+    const changed = prevValueRef.current !== value;
+    prevValueRef.current = value;
 
-    if (reduced && (completion.isPending() || isAnimating)) {
-      revealAtOnce();
-    } else if (reduced && animate) {
+    // A running animation carries on to the new props, and a new value plays when animate is on
+    const active = animate || manualStartRef.current;
+    const running = isAnimating || completion.isPending();
+
+    if (active && (running || (changed && animate))) {
+      if (prefersReducedMotion()) {
+        revealAtOnce();
+      } else {
+        showPlaceholder();
+        run();
+      }
+    } else if (animationCompletedRef.current) {
+      // Once revealed, the text never goes back to random characters
       showValue();
-    } else if (isAnimating) {
-      // Restart animation with new value
-      stop();
-      startTimeRef.current = 0;
-      charStabilityRef.current = Array(value.length).fill(false);
-      animationCompletedRef.current = false;
-      const initial = generateInitialText();
-      displayTextRef.current = [...initial];
-      setDisplayText(initial);
-      // Re-start on next tick so that stop() state updates are applied
-      delayTimeoutRef.current = setTimeout(() => start(), 0);
     } else {
-      const initial = generateInitialText();
-      displayTextRef.current = [...initial];
-      setDisplayText(initial);
+      showPlaceholder();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: adding deps would cause animation loops
   }, [value, initialText, characterSet, customCharacters]);

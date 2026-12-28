@@ -99,6 +99,29 @@ describe('TextTicker with prefers-reduced-motion', () => {
     expect(text(container)).toBe('WORLD');
   });
 
+  it('never shows random characters while animate is false', () => {
+    const element = (value: string) => <TextTicker value={value} animate={false} />;
+    const { container, rerender } = render(element('HELLO'), { wrapper: Provider });
+
+    expect(text(container)).toBe('HELLO');
+    rerender(element('WORLD'));
+    expect(text(container)).toBe('WORLD');
+  });
+
+  it('completes again for a new value, after the time the reveal would have taken', () => {
+    const onCompleted = jest.fn();
+    const element = (value: string) => <TextTicker value={value} onCompleted={onCompleted} />;
+    const { container, rerender } = render(element('HELLO'), { wrapper: Provider });
+    wait();
+
+    rerender(element('WORLD'));
+    expect(text(container)).toBe('WORLD');
+    wait(999);
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+    wait(1);
+    expect(onCompleted).toHaveBeenCalledTimes(2);
+  });
+
   it('times onCompleted as the scramble would have', () => {
     const onCompleted = jest.fn();
     render(

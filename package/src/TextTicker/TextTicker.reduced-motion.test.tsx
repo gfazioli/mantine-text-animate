@@ -122,6 +122,23 @@ describe('TextTicker with prefers-reduced-motion', () => {
     expect(onCompleted).toHaveBeenCalledTimes(2);
   });
 
+  it('completes once when reduced motion is turned off while the completion is waited for', () => {
+    const onCompleted = jest.fn();
+    const element = (value: string) => <TextTicker value={value} onCompleted={onCompleted} />;
+    const { rerender } = render(element('HELLO'), { wrapper: Provider });
+    wait(200);
+    window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+    }));
+    rerender(element('WORLD'));
+    wait(4000);
+
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+  });
+
   it('times onCompleted as the scramble would have', () => {
     const onCompleted = jest.fn();
     render(

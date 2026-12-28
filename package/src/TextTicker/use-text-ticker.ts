@@ -219,6 +219,7 @@ export function useTextTicker({
   const displayTextRef = useRef<string[]>([]);
   const charStartTimesRef = useRef<number[]>([]);
   const stoppedRef = useRef(false);
+  const revealedRef = useRef(false);
   const prevValueRef = useRef(value);
 
   // Under reduced motion nothing scrambles, so onCompleted is timed apart
@@ -360,11 +361,9 @@ export function useTextTicker({
     setDisplayText(newTextArray.join(''));
 
     if (allSettled) {
-      displayTextRef.current = [...value];
-      setDisplayText(value);
+      showValue();
       setIsAnimating(false);
       startTimeRef.current = 0;
-      animationCompletedRef.current = true;
       onCompleted?.();
       return;
     }
@@ -426,15 +425,11 @@ export function useTextTicker({
     // Check if animation is complete
     if (progress >= 1 || allStable) {
       // Set final text
-      displayTextRef.current = [...value];
-      setDisplayText(value);
+      showValue();
 
       // Reset animation state
       setIsAnimating(false);
       startTimeRef.current = 0;
-
-      // Mark animation as completed
-      animationCompletedRef.current = true;
 
       // Call completion callback
       if (onCompleted) {
@@ -472,6 +467,7 @@ export function useTextTicker({
     displayTextRef.current = [...value];
     setDisplayText(value);
     animationCompletedRef.current = true;
+    revealedRef.current = true;
   };
 
   // The reduced-motion reveal: the value at once, onCompleted when the animation would have ended
@@ -498,6 +494,7 @@ export function useTextTicker({
 
     // Cancel any existing animation or delay
     cancelTimers();
+    completion.cancel();
 
     // Reset animation state
     stoppedRef.current = false;
@@ -526,7 +523,7 @@ export function useTextTicker({
     }
 
     // Don't start if already animating
-    if (isAnimating || completion.isPending()) {
+    if ((isAnimating && !stoppedRef.current) || completion.isPending()) {
       return;
     }
 
@@ -562,6 +559,7 @@ export function useTextTicker({
     startTimeRef.current = 0;
     charStabilityRef.current = Array(value.length).fill(false);
     animationCompletedRef.current = false;
+    revealedRef.current = false;
   };
 
   // Initialize text on mount
@@ -613,7 +611,7 @@ export function useTextTicker({
     if (active && (running || (changed && animate))) {
       showPlaceholder();
       run();
-    } else if (animationCompletedRef.current) {
+    } else if (revealedRef.current) {
       // Once revealed, the text never goes back to random characters
       showValue();
     } else {

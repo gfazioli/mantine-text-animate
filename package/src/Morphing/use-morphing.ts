@@ -237,6 +237,7 @@ export function useMorphing({
   }, []);
 
   const completeTransition = useCallback(() => {
+    timeoutRef.current = null;
     prevValueRef.current = value;
 
     // Remove exiting characters, keep only final state
@@ -347,14 +348,20 @@ export function useMorphing({
       return;
     }
 
-    if (value === prevValueRef.current) {
+    if (!animate) {
+      completion.cancel();
+    }
+
+    // A morph still running ends on its own value: going back to the previous one restarts it
+    if (value === prevValueRef.current && !timeoutRef.current) {
       return;
     }
 
     if (animate) {
       startTransition();
     } else {
-      // No animation: jump to final state
+      // No animation: jump to final state, and drop the morph still running
+      cleanup();
       const chars = value.split('').map((char, i) => ({
         char,
         key: `${char}-static-${i}-${counterRef.current++}`,

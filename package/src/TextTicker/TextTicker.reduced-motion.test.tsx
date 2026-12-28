@@ -82,6 +82,21 @@ describe('TextTicker with prefers-reduced-motion', () => {
     expect(text(container)).toBe('AGAIN');
   });
 
+  it('shows a new value when reduced motion is requested during the reveal', () => {
+    const reduce = window.matchMedia;
+    window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+      ...reduce(query),
+      matches: false,
+    }));
+    const element = (value: string) => <TextTicker value={value} />;
+    const { container, rerender } = render(element('HELLO'), { wrapper: Provider });
+    wait(20);
+    window.matchMedia = reduce;
+    rerender(element('WORLD'));
+
+    expect(text(container)).toBe('WORLD');
+  });
+
   it('times onCompleted as the scramble would have', () => {
     const onCompleted = jest.fn();
     render(

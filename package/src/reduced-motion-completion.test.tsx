@@ -106,3 +106,67 @@ describe('Morphing with a parent that renders often', () => {
     expect(onCompleted).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Morphing with a morph still running', () => {
+  const originalMatchMedia = window.matchMedia;
+
+  afterEach(() => {
+    jest.useRealTimers();
+    window.matchMedia = originalMatchMedia;
+  });
+
+  const wait = (ms: number) =>
+    act(() => {
+      jest.advanceTimersByTime(ms);
+    });
+
+  const text = (container: HTMLElement) =>
+    container.querySelector('[aria-live="polite"]')?.getAttribute('aria-label') ??
+    container.querySelector('[aria-live="polite"]')?.textContent;
+
+  it('ends on the value it went back to', () => {
+    jest.useFakeTimers();
+    const onCompleted = jest.fn();
+    const element = (value: string) => <Morphing value={value} onCompleted={() => onCompleted()} />;
+    const { container, rerender } = render(element('ROME'), { wrapper: Provider });
+    wait(1000);
+    onCompleted.mockClear();
+
+    rerender(element('ROMEX'));
+    wait(400);
+    rerender(element('ROME'));
+    wait(2000);
+
+    expect(text(container)).toBe('ROME');
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([false, true])(
+    'does not complete after animate turns false (reduced motion: %s)',
+    (reduced) => {
+      jest.useFakeTimers();
+      window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+        matches: reduced && query === '(prefers-reduced-motion: reduce)',
+        media: query,
+        addListener: jest.fn(),
+        removeListener: jest.fn(),
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn(),
+      }));
+      const onCompleted = jest.fn();
+      const element = (value: string, animate: boolean) => (
+        <Morphing value={value} animate={animate} onCompleted={onCompleted} />
+      );
+      const { rerender } = render(element('ROME', true), { wrapper: Provider });
+      wait(2000);
+      onCompleted.mockClear();
+
+      rerender(element('MILAN', true));
+      wait(400);
+      rerender(element('MILAN', false));
+      wait(5000);
+
+      expect(onCompleted).not.toHaveBeenCalled();
+    }
+  );
+});

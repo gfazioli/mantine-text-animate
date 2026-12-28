@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDeferredCompletion } from '../use-deferred-completion';
 
 /**
  * State of a character during morphing transition
@@ -222,6 +223,8 @@ export function useMorphing({
   const counterRef = useRef(0);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(false);
+  // Under reduced motion nothing morphs, so onCompleted is timed apart
+  const completion = useDeferredCompletion(() => onCompleted?.());
 
   const cleanup = useCallback(() => {
     if (timeoutRef.current) {
@@ -266,13 +269,16 @@ export function useMorphing({
         fromX: i,
         toX: i,
       }));
+      cleanup();
+      setIsAnimating(false);
       setCharacters(finalChars);
       prevValueRef.current = value;
-      onCompleted?.();
+      completion.schedule(1000 / (speed || 1));
       return;
     }
 
     cleanup();
+    completion.cancel();
 
     const chars = buildCharacters(prevValueRef.current, value, counterRef);
     setCharacters(chars);
@@ -292,11 +298,13 @@ export function useMorphing({
 
   const stop = useCallback(() => {
     cleanup();
+    completion.cancel();
     setIsAnimating(false);
   }, [cleanup]);
 
   const reset = useCallback(() => {
     cleanup();
+    completion.cancel();
     setIsAnimating(false);
     prevValueRef.current = '';
 

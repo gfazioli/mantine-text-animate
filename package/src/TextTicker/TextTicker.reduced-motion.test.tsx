@@ -1,0 +1,125 @@
+import { MantineProvider } from '@mantine/core';
+import { act, render, renderHook } from '@testing-library/react';
+import React from 'react';
+import { TextTicker } from './TextTicker';
+import { useTextTicker } from './use-text-ticker';
+
+// A stable wrapper: the rerender of @mantine-tests/core's render mounts the tree again
+function Provider({ children }: { children: React.ReactNode }) {
+  return <MantineProvider env="test">{children}</MantineProvider>;
+}
+
+describe('TextTicker with prefers-reduced-motion', () => {
+  const originalMatchMedia = window.matchMedia;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      onchange: null,
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    }));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    window.matchMedia = originalMatchMedia;
+  });
+
+  // The default reveal lasts 1000 ms (speed 1, no delay)
+  const wait = (ms = 1000) =>
+    act(() => {
+      jest.advanceTimersByTime(ms);
+    });
+
+  const text = (container: HTMLElement) =>
+    container.querySelector('[aria-live="polite"]')?.textContent;
+
+  it.each([false, true])('shows the value on mount (Strict Mode: %s)', (strict) => {
+    const onCompleted = jest.fn();
+    const ticker = <TextTicker value="HELLO WORLD" onCompleted={onCompleted} />;
+    const { container } = render(ticker, { wrapper: Provider, reactStrictMode: strict });
+
+    expect(text(container)).toBe('HELLO WORLD');
+    wait(999);
+    expect(onCompleted).not.toHaveBeenCalled();
+    wait(1);
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the value at once when animate turns true after mount', () => {
+    const onCompleted = jest.fn();
+    const { container, rerender } = render(
+      <TextTicker value="HELLO" animate={false} onCompleted={onCompleted} />,
+      { wrapper: Provider }
+    );
+    rerender(<TextTicker value="HELLO" animate onCompleted={onCompleted} />);
+
+    expect(text(container)).toBe('HELLO');
+    wait();
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a new value, before and after the completion', () => {
+    const onCompleted = jest.fn();
+    const element = (value: string) => <TextTicker value={value} onCompleted={onCompleted} />;
+    const { container, rerender } = render(element('HELLO'), { wrapper: Provider });
+    wait(500);
+    rerender(element('WORLD'));
+
+    expect(text(container)).toBe('WORLD');
+    wait(999);
+    expect(onCompleted).not.toHaveBeenCalled();
+    wait(1);
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+
+    rerender(element('AGAIN'));
+    expect(text(container)).toBe('AGAIN');
+  });
+
+  it('times onCompleted as the scramble would have', () => {
+    const onCompleted = jest.fn();
+    render(
+      <TextTicker
+        value="ABC"
+        scrambleDuration={400}
+        staggerDelay={100}
+        onCompleted={onCompleted}
+      />,
+      { wrapper: Provider }
+    );
+
+    wait(599);
+    expect(onCompleted).not.toHaveBeenCalled();
+    wait(1);
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the pace when onCompleted calls start() again, and stop() ends it', () => {
+    let restart = () => {};
+    const onCompleted = jest.fn(() => restart());
+    const { result } = renderHook(() =>
+      useTextTicker({ value: 'HELLO', animate: false, onCompleted })
+    );
+    restart = () => result.current.start();
+
+    act(() => {
+      result.current.start();
+    });
+    expect(result.current.text).toBe('HELLO');
+    wait();
+    wait();
+    expect(onCompleted).toHaveBeenCalledTimes(2);
+
+    act(() => {
+      result.current.stop();
+    });
+    wait(5000);
+    expect(onCompleted).toHaveBeenCalledTimes(2);
+  });
+});

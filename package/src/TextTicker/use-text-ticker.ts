@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useDeferredCompletion } from '../use-deferred-completion';
 
 /**
  * Available easing functions for the animation
@@ -217,6 +218,12 @@ export function useTextTicker({
   const animationCompletedRef = useRef(false);
   const displayTextRef = useRef<string[]>([]);
   const charStartTimesRef = useRef<number[]>([]);
+
+  // Under reduced motion nothing scrambles, so onCompleted is timed apart
+  const completion = useDeferredCompletion(() => onCompleted?.());
+
+  const prefersReducedMotion = () =>
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Get character pool
   const getCharacterPool = () => {
@@ -442,6 +449,37 @@ export function useTextTicker({
   // Choose animation mode based on scrambleDuration
   const animateFrame = scrambleDuration != null ? animateFrameScramble : animateFrameDefault;
 
+  const cancelTimers = () => {
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    }
+    if (delayTimeoutRef.current) {
+      clearTimeout(delayTimeoutRef.current);
+      delayTimeoutRef.current = null;
+    }
+  };
+
+  const showValue = () => {
+    displayTextRef.current = [...value];
+    setDisplayText(value);
+    animationCompletedRef.current = true;
+  };
+
+  // The reduced-motion reveal: the value at once, onCompleted when the animation would have ended
+  const revealAtOnce = () => {
+    cancelTimers();
+    startTimeRef.current = 0;
+    setIsAnimating(false);
+    showValue();
+
+    const revealMs =
+      scrambleDuration != null
+        ? Math.max(0, value.length - 1) * staggerDelay + scrambleDuration
+        : 1000 / speed;
+    completion.schedule(delay * 1000 + revealMs);
+  };
+
   // Start animation
   const start = () => {
     animationCompletedRef.current = false;
@@ -454,21 +492,17 @@ export function useTextTicker({
     }
 
     // Don't start if already animating
-    if (isAnimating) {
+    if (isAnimating || completion.isPending()) {
       return;
     }
 
-    // Cancel any existing animation
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = null;
+    if (prefersReducedMotion()) {
+      revealAtOnce();
+      return;
     }
 
-    // Cancel any existing delay timer
-    if (delayTimeoutRef.current) {
-      clearTimeout(delayTimeoutRef.current);
-      delayTimeoutRef.current = null;
-    }
+    // Cancel any existing animation or delay
+    cancelTimers();
 
     // Reset animation state
     startTimeRef.current = 0;
@@ -487,18 +521,9 @@ export function useTextTicker({
   const stop = () => {
     // Reset manual start flag
     manualStartRef.current = false;
+    completion.cancel();
 
-    // Cancel animation
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = null;
-    }
-
-    // Cancel delay timer
-    if (delayTimeoutRef.current) {
-      clearTimeout(delayTimeoutRef.current);
-      delayTimeoutRef.current = null;
-    }
+    cancelTimers();
 
     // Update animation state
     setIsAnimating(false);
@@ -527,19 +552,6 @@ export function useTextTicker({
     if (isFirstRenderRef.current) {
       isFirstRenderRef.current = false;
 
-      // Skip animation if user prefers reduced motion
-      const prefersReducedMotion =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-      if (prefersReducedMotion && animate) {
-        displayTextRef.current = [...value];
-        setDisplayText(value);
-        animationCompletedRef.current = true;
-        onCompleted?.();
-        return;
-      }
-
       const initial = generateInitialText();
       displayTextRef.current = [...initial];
       setDisplayText(initial);
@@ -557,7 +569,7 @@ export function useTextTicker({
         // If animate became true and animation is not running, start it
         animationCompletedRef.current = false;
         start();
-      } else if (!animate && isAnimating) {
+      } else if (!animate && (isAnimating || completion.isPending())) {
         // If animate became false and animation is running, stop it without reset
         stop();
       }
@@ -576,7 +588,15 @@ export function useTextTicker({
       randomOrderRef.current = [];
     }
 
-    if (isAnimating) {
+    // Under reduced motion an animating ticker never goes back to random characters. This
+    // effect runs on mount too, after the one that revealed the value
+    const reduced = prefersReducedMotion();
+
+    if (reduced && completion.isPending()) {
+      revealAtOnce();
+    } else if (reduced && animate) {
+      showValue();
+    } else if (isAnimating) {
       // Restart animation with new value
       stop();
       startTimeRef.current = 0;

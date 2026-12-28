@@ -1,5 +1,7 @@
 import { render } from '@mantine-tests/core';
-import React from 'react';
+import { MantineProvider } from '@mantine/core';
+import { act, render as renderInProvider } from '@testing-library/react';
+import React, { useState } from 'react';
 import { TextAnimate } from './TextAnimate';
 
 describe('TextAnimate', () => {
@@ -199,9 +201,25 @@ describe('TextAnimate with prefers-reduced-motion', () => {
     }));
   };
 
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
   afterEach(() => {
+    jest.useRealTimers();
     window.matchMedia = originalMatchMedia;
   });
+
+  // by="text" with the default timing lasts 300 ms
+  const wait = (ms = 300) =>
+    act(() => {
+      jest.advanceTimersByTime(ms);
+    });
+
+  // A stable wrapper: the rerender of @mantine-tests/core's render mounts the tree again
+  function Provider({ children }: { children: React.ReactNode }) {
+    return <MantineProvider env="test">{children}</MantineProvider>;
+  }
 
   it.each(['in', 'out'] as const)('completes on mount when animate="%s"', (animate) => {
     mockReducedMotion(true);
@@ -212,6 +230,9 @@ describe('TextAnimate with prefers-reduced-motion', () => {
       </TextAnimate>
     );
 
+    wait(299);
+    expect(onAnimationComplete).not.toHaveBeenCalled();
+    wait(1);
     expect(onAnimationComplete).toHaveBeenCalledTimes(1);
     expect(onAnimationComplete).toHaveBeenCalledWith(animate);
   });
@@ -224,8 +245,106 @@ describe('TextAnimate with prefers-reduced-motion', () => {
         Hello
       </TextAnimate>
     );
+    wait(5000);
 
     expect(onAnimationComplete).not.toHaveBeenCalled();
+  });
+
+  it('waits for the last segment of a staggered text', () => {
+    mockReducedMotion(true);
+    const onAnimationComplete = jest.fn();
+    render(
+      <TextAnimate
+        animate="in"
+        by="word"
+        delay={1}
+        duration={0.5}
+        segmentDelay={0.2}
+        onAnimationComplete={onAnimationComplete}
+      >
+        Hello there
+      </TextAnimate>
+    );
+
+    // 1 s of delay, two more segments (space and word) 0.2 s apart, 0.5 s of animation
+    wait(1899);
+    expect(onAnimationComplete).not.toHaveBeenCalled();
+    wait(2);
+    expect(onAnimationComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([false, true])(
+    'keeps the pace of the animation when the handler flips it (Strict Mode: %s)',
+    (strict) => {
+      mockReducedMotion(true);
+      const onAnimationComplete = jest.fn();
+
+      function PingPong() {
+        const [animate, setAnimate] = useState<'in' | 'out'>('in');
+        return (
+          <TextAnimate
+            animate={animate}
+            by="text"
+            onAnimationComplete={(direction) => {
+              onAnimationComplete(direction);
+              setAnimate(direction === 'in' ? 'out' : 'in');
+            }}
+          >
+            Hello
+          </TextAnimate>
+        );
+      }
+
+      renderInProvider(<PingPong />, { wrapper: Provider, reactStrictMode: strict });
+      for (let i = 0; i < 4; i += 1) {
+        wait();
+      }
+
+      expect(onAnimationComplete.mock.calls).toEqual([['in'], ['out'], ['in'], ['out']]);
+    }
+  );
+
+  it('completes only the direction on screen when it changes before the end', () => {
+    mockReducedMotion(true);
+    const onAnimationComplete = jest.fn();
+    const element = (animate: 'in' | 'out') => (
+      <TextAnimate animate={animate} by="text" onAnimationComplete={onAnimationComplete}>
+        Hello
+      </TextAnimate>
+    );
+    const { rerender, unmount } = renderInProvider(element('in'), { wrapper: Provider });
+    wait(100);
+    rerender(element('out'));
+    wait(5000);
+
+    expect(onAnimationComplete.mock.calls).toEqual([['out']]);
+
+    rerender(element('in'));
+    unmount();
+    wait(5000);
+
+    expect(onAnimationComplete.mock.calls).toEqual([['out']]);
+  });
+
+  it('paces animate="loop" by the animation and the loop delay', () => {
+    mockReducedMotion(true);
+    const onAnimationComplete = jest.fn();
+    render(
+      <TextAnimate
+        animate="loop"
+        by="text"
+        loopDelay={700}
+        onAnimationComplete={onAnimationComplete}
+      >
+        Hello
+      </TextAnimate>
+    );
+    for (let i = 0; i < 4; i += 1) {
+      wait(300);
+      wait(700);
+    }
+
+    expect(onAnimationComplete.mock.calls).toEqual([['in'], ['out'], ['in'], ['out']]);
   });
 });
 

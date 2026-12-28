@@ -338,6 +338,9 @@ export const TextAnimate = polymorphicFactory<TextAnimateFactory>((_props) => {
   const staggerTiming =
     segmentDelay !== undefined ? segmentDelay : defaultStaggerTimings[by ?? 'character'];
 
+  // When a segment's animation starts, in seconds
+  const segmentStart = (index: number) => (delay ?? 0) + index * staggerTiming;
+
   // Track completed segment animations and will-change lifecycle
   const completedCountRef = useRef(0);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -396,39 +399,17 @@ export const TextAnimate = polymorphicFactory<TextAnimateFactory>((_props) => {
   const prefersReducedMotion =
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Reset counter when effective animation direction changes (includes loop phase transitions).
-  // Under reduced motion the CSS animation never fires onAnimationEnd, so the direction shown
-  // on mount has to run through the effect as well or onAnimationComplete is never called.
-  const prevEffectiveRef = useRef<TextAnimateAnimationDirection>(
-    prefersReducedMotion && (effectiveAnimate === 'in' || effectiveAnimate === 'out')
-      ? undefined
-      : effectiveAnimate
-  );
+  // Reset counter when effective animation direction changes (includes loop phase transitions)
+  const prevEffectiveRef = useRef(effectiveAnimate);
   useEffect(() => {
     if (effectiveAnimate !== prevEffectiveRef.current) {
       completedCountRef.current = 0;
       prevEffectiveRef.current = effectiveAnimate;
 
-      if (prefersReducedMotion) {
-        // CSS animations are disabled — short-circuit: fire completion synchronously
-        setIsAnimating(false);
-        if (effectiveAnimate === 'in' || effectiveAnimate === 'out') {
-          onAnimationComplete?.(effectiveAnimate);
-        }
-        if (animate === 'loop') {
-          const delayMs = loopDelay ?? 2000;
-          if (loopTimerRef.current) {
-            clearTimeout(loopTimerRef.current);
-          }
-          loopTimerRef.current = setTimeout(() => {
-            setLoopPhase((prev) => (prev === 'in' ? 'out' : 'in'));
-          }, delayMs);
-        }
-      } else {
-        setIsAnimating(true);
-      }
+      // Under reduced motion no animation runs: completion is timed further down
+      setIsAnimating(!prefersReducedMotion);
     }
-  }, [effectiveAnimate, prefersReducedMotion, onAnimationComplete, animate, loopDelay]);
+  }, [effectiveAnimate, prefersReducedMotion]);
 
   const getStyles = useStyles<TextAnimateFactory>({
     name: 'TextAnimate',
@@ -461,6 +442,18 @@ export const TextAnimate = polymorphicFactory<TextAnimateFactory>((_props) => {
       break;
   }
 
+  const scheduleNextLoopPhase = useCallback(() => {
+    if (animate !== 'loop') {
+      return;
+    }
+    if (loopTimerRef.current) {
+      clearTimeout(loopTimerRef.current);
+    }
+    loopTimerRef.current = setTimeout(() => {
+      setLoopPhase((prev) => (prev === 'in' ? 'out' : 'in'));
+    }, loopDelay ?? 2000);
+  }, [animate, loopDelay]);
+
   // Handle animation events — hooks must be called before early returns
   const handleOnAnimationStart = useCallback(() => {
     setIsAnimating(true);
@@ -475,17 +468,35 @@ export const TextAnimate = polymorphicFactory<TextAnimateFactory>((_props) => {
       onAnimationComplete?.(effectiveAnimate as 'in' | 'out');
 
       // Loop mode: schedule next phase transition
-      if (animate === 'loop') {
-        const delayMs = loopDelay ?? 2000;
-        if (loopTimerRef.current) {
-          clearTimeout(loopTimerRef.current);
-        }
-        loopTimerRef.current = setTimeout(() => {
-          setLoopPhase((prev) => (prev === 'in' ? 'out' : 'in'));
-        }, delayMs);
-      }
+      scheduleNextLoopPhase();
     }
-  }, [onAnimationEnd, onAnimationComplete, effectiveAnimate, segments.length, animate, loopDelay]);
+  }, [
+    onAnimationEnd,
+    onAnimationComplete,
+    effectiveAnimate,
+    segments.length,
+    scheduleNextLoopPhase,
+  ]);
+
+  // Under reduced motion the CSS animation never fires onAnimationEnd: complete after the time
+  // the last segment would have taken, for the direction on screen
+  const completeRef = useRef(() => {});
+  completeRef.current = () => {
+    onAnimationComplete?.(effectiveAnimate as 'in' | 'out');
+    scheduleNextLoopPhase();
+  };
+
+  useEffect(() => {
+    if (!prefersReducedMotion || (effectiveAnimate !== 'in' && effectiveAnimate !== 'out')) {
+      return undefined;
+    }
+
+    const lastSegment = segmentStart(Math.max(0, segments.length - 1));
+    const timer = setTimeout(() => completeRef.current(), (lastSegment + (duration ?? 0.3)) * 1000);
+
+    return () => clearTimeout(timer);
+    // Only a change of direction times a new completion: new text or timing must not repeat one
+  }, [effectiveAnimate, prefersReducedMotion]);
 
   // If animate is "none" or false, render hidden text (preserves layout space)
   if (effectiveAnimate === 'none' || effectiveAnimate === false || effectiveAnimate === undefined) {
@@ -540,7 +551,7 @@ export const TextAnimate = polymorphicFactory<TextAnimateFactory>((_props) => {
           {...getStyles('segment', {
             style: {
               ...(by === 'line' ? { display: 'block', whiteSpace: 'normal' } : {}),
-              animationDelay: `${(delay ?? 0) + i * staggerTiming}s`,
+              animationDelay: `${segmentStart(i)}s`,
               animationDuration: `${duration}s`,
               animationFillMode: 'forwards',
               animationDirection: effectiveAnimate === 'in' ? 'normal' : 'reverse',

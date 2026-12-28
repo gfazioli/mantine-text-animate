@@ -1,0 +1,83 @@
+import { MantineProvider } from '@mantine/core';
+import { act, render } from '@testing-library/react';
+import React, { useState } from 'react';
+import { Morphing } from './Morphing/Morphing';
+import { SplitFlap } from './SplitFlap/SplitFlap';
+
+function Provider({ children }: { children: React.ReactNode }) {
+  return <MantineProvider env="test">{children}</MantineProvider>;
+}
+
+// Each case: the component and how long its default animation of "STOP 0" lasts, in ms
+const CASES = [
+  ['Morphing', Morphing, 1000],
+  // five more characters 80 ms apart, then 37 flips and the settle at 300 ms each
+  ['SplitFlap', SplitFlap, 5 * 80 + 38 * 300],
+] as const;
+
+describe.each(CASES)('%s with prefers-reduced-motion', (_name, Component: any, duration) => {
+  const originalMatchMedia = window.matchMedia;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      onchange: null,
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    }));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    window.matchMedia = originalMatchMedia;
+  });
+
+  const wait = (ms: number) =>
+    act(() => {
+      jest.advanceTimersByTime(ms);
+    });
+
+  it.each([false, true])(
+    'keeps the pace when onCompleted changes the value (Strict Mode: %s)',
+    (strict) => {
+      const onCompleted = jest.fn();
+
+      function Cycle() {
+        const [stop, setStop] = useState(0);
+        return (
+          <Component
+            value={`STOP ${stop}`}
+            onCompleted={() => {
+              onCompleted();
+              setStop((previous) => (previous + 1) % 10);
+            }}
+          />
+        );
+      }
+
+      render(<Cycle />, { wrapper: Provider, reactStrictMode: strict });
+      wait(duration - 1);
+      expect(onCompleted).not.toHaveBeenCalled();
+      wait(1);
+      expect(onCompleted).toHaveBeenCalledTimes(1);
+      wait(duration);
+      expect(onCompleted).toHaveBeenCalledTimes(2);
+    }
+  );
+
+  it('does not call onCompleted after unmount', () => {
+    const onCompleted = jest.fn();
+    const { unmount } = render(<Component value="STOP 0" onCompleted={onCompleted} />, {
+      wrapper: Provider,
+    });
+    unmount();
+    wait(20000);
+
+    expect(onCompleted).not.toHaveBeenCalled();
+  });
+});

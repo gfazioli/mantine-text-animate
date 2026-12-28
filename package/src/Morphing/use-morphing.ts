@@ -223,8 +223,11 @@ export function useMorphing({
   const counterRef = useRef(0);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(false);
+  // Read through a ref: as a dependency, an inline handler would restart the morph on every render
+  const onCompletedRef = useRef(onCompleted);
+  onCompletedRef.current = onCompleted;
   // Under reduced motion nothing morphs, so onCompleted is timed apart
-  const completion = useDeferredCompletion(() => onCompleted?.());
+  const completion = useDeferredCompletion(() => onCompletedRef.current?.());
 
   const cleanup = useCallback(() => {
     if (timeoutRef.current) {
@@ -248,8 +251,8 @@ export function useMorphing({
     );
 
     setIsAnimating(false);
-    onCompleted?.();
-  }, [value, onCompleted]);
+    onCompletedRef.current?.();
+  }, [value]);
 
   const startTransition = useCallback(() => {
     // SSR guard
@@ -290,7 +293,7 @@ export function useMorphing({
         completeTransition();
       }
     }, duration);
-  }, [value, speed, cleanup, completeTransition, onCompleted]);
+  }, [value, speed, cleanup, completeTransition]);
 
   const start = useCallback(() => {
     startTransition();

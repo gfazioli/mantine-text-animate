@@ -1,7 +1,8 @@
 import { MantineProvider } from '@mantine/core';
-import { act, render } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
 import React, { useState } from 'react';
 import { Morphing } from './Morphing/Morphing';
+import { useMorphing } from './Morphing/use-morphing';
 import { SplitFlap } from './SplitFlap/SplitFlap';
 
 function Provider({ children }: { children: React.ReactNode }) {
@@ -173,4 +174,23 @@ describe('Morphing with a morph still running', () => {
       expect(onCompleted).not.toHaveBeenCalled();
     }
   );
+});
+
+describe('useMorphing with animate turned off mid-morph', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('stops reporting isAnimating', () => {
+    jest.useFakeTimers();
+    const { result, rerender } = renderHook(
+      (props: { value: string; animate: boolean }) => useMorphing(props),
+      { initialProps: { value: 'Hello', animate: true } }
+    );
+    rerender({ value: 'World', animate: true });
+    expect(result.current.isAnimating).toBe(true);
+    rerender({ value: 'World', animate: false });
+
+    expect(result.current.isAnimating).toBe(false);
+  });
 });

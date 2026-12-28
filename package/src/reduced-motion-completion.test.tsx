@@ -120,9 +120,13 @@ describe('Morphing with a morph still running', () => {
       jest.advanceTimersByTime(ms);
     });
 
-  const text = (container: HTMLElement) =>
-    container.querySelector('[aria-live="polite"]')?.getAttribute('aria-label') ??
-    container.querySelector('[aria-live="polite"]')?.textContent;
+  // The characters on screen, in their places: aria-label follows the prop, so it proves nothing
+  const drawn = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll<HTMLElement>('[data-morph-state]'))
+      .filter((character) => character.dataset.morphState !== 'exiting')
+      .sort((a, b) => parseFloat(a.style.left) - parseFloat(b.style.left))
+      .map((character) => character.textContent)
+      .join('');
 
   it('ends on the value it went back to', () => {
     jest.useFakeTimers();
@@ -137,7 +141,7 @@ describe('Morphing with a morph still running', () => {
     rerender(element('ROME'));
     wait(2000);
 
-    expect(text(container)).toBe('ROME');
+    expect(drawn(container)).toBe('ROME');
     expect(onCompleted).toHaveBeenCalledTimes(1);
   });
 

@@ -548,9 +548,9 @@ export function useTextTicker({
 
   // Reset animation to initial state
   const reset = () => {
-    // Stop the animation
+    // Stop the animation. With animate on it starts over; off, a start() in the same handler must run
     stop();
-    stoppedRef.current = false;
+    stoppedRef.current = !animate;
 
     // Reset to initial text
     showPlaceholder();

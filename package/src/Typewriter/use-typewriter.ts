@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDeferredCompletion } from '../use-deferred-completion';
 
 export interface TypewriterBaseProps {
   /**
@@ -227,20 +228,63 @@ export function useTypewriter(options: TypewriterBaseProps): UseTypewriterResult
     };
   }, []);
 
-  // Skip animation if user prefers reduced motion — show all text immediately
-  useEffect(() => {
-    if (prefersReducedMotionRef.current && animate) {
-      if (multiline) {
-        setCompletedLines(textArray);
-        setDisplayText('');
-      } else {
-        setDisplayText(textArray[textArray.length - 1]);
+  // Under reduced motion nothing is typed, so onTypeEnd is timed apart
+  const completion = useDeferredCompletion(() => onTypeEnd?.());
+
+  // How long one pass over the texts takes to type, in ms
+  const typingMs = () =>
+    textArray.reduce((total, line, index) => {
+      let typed = 0;
+      for (let i = 0; i < line.length; i += 1) {
+        typed += pauseAt?.[i] ?? 30 / speed;
       }
-      setIsTyping(false);
-      setIsActive(false);
-      onTypeEnd?.();
+      if (multiline) {
+        return total + typed + delay;
+      }
+      const isLast = index === textArray.length - 1;
+      return total + typed + (isLast ? 0 : delay + (line.length * 15) / speed);
+    }, 0);
+
+  const showAll = () => {
+    if (multiline) {
+      setCompletedLines(textArray);
+      setDisplayText('');
+    } else {
+      setDisplayText(textArray[textArray.length - 1]);
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    setIsTyping(false);
+    setIsActive(false);
+  };
+
+  // What start() and reset() do under reduced motion, read through a ref to see the latest props
+  const revealRef = useRef(() => {});
+  revealRef.current = () => {
+    showAll();
+    completion.schedule(typingMs());
+  };
+
+  // Reduced motion: every new text shows whole, restarting a completion still waited for
+  const textKey = textArray.join('\n');
+  useEffect(() => {
+    if (!prefersReducedMotionRef.current || !animate) {
+      return;
+    }
+    showAll();
+    if (completion.isPending()) {
+      completion.schedule(typingMs());
+    }
+  }, [textKey, multiline, animate]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!prefersReducedMotionRef.current) {
+      return;
+    }
+    if (animate) {
+      completion.schedule(typingMs());
+    } else {
+      completion.cancel();
+    }
+  }, [animate]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Handle changes to the animate prop
   useEffect(() => {
@@ -280,15 +324,24 @@ export function useTypewriter(options: TypewriterBaseProps): UseTypewriterResult
     setCurrentTextIndex(0);
     setIsTyping(true);
     setIsDeleting(false);
+    completion.cancel();
+    if (prefersReducedMotionRef.current && prevAnimateRef.current) {
+      revealRef.current();
+    }
   }, []);
 
   // Start function
   const start = useCallback(() => {
+    if (prefersReducedMotionRef.current) {
+      revealRef.current();
+      return;
+    }
     setIsActive(true);
   }, []);
 
   // Stop function
   const stop = useCallback(() => {
+    completion.cancel();
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
       timeoutRef.current = null;
@@ -298,7 +351,7 @@ export function useTypewriter(options: TypewriterBaseProps): UseTypewriterResult
 
   // Main animation effect
   useEffect(() => {
-    if (textArray.length === 0 || !isActive) {
+    if (textArray.length === 0 || !isActive || prefersReducedMotionRef.current) {
       return;
     }
 

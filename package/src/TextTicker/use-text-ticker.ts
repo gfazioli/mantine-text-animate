@@ -592,7 +592,7 @@ export function useTextTicker({
     // effect runs on mount too, after the one that revealed the value
     const reduced = prefersReducedMotion();
 
-    if (reduced && completion.isPending()) {
+    if (reduced && (completion.isPending() || isAnimating)) {
       revealAtOnce();
     } else if (reduced && animate) {
       showValue();

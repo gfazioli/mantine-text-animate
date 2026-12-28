@@ -489,8 +489,13 @@ export function useTextTicker({
     completion.schedule(delay * 1000 + revealMs);
   };
 
-  // Scramble towards the value of this render
+  // Scramble towards the value of this render. Under reduced motion it shows at once instead
   const run = () => {
+    if (prefersReducedMotion()) {
+      revealAtOnce();
+      return;
+    }
+
     // Cancel any existing animation or delay
     cancelTimers();
 
@@ -522,11 +527,6 @@ export function useTextTicker({
 
     // Don't start if already animating
     if (isAnimating || completion.isPending()) {
-      return;
-    }
-
-    if (prefersReducedMotion()) {
-      revealAtOnce();
       return;
     }
 
@@ -611,12 +611,8 @@ export function useTextTicker({
     const running = isAnimating || completion.isPending();
 
     if (active && (running || (changed && animate))) {
-      if (prefersReducedMotion()) {
-        revealAtOnce();
-      } else {
-        showPlaceholder();
-        run();
-      }
+      showPlaceholder();
+      run();
     } else if (animationCompletedRef.current) {
       // Once revealed, the text never goes back to random characters
       showValue();

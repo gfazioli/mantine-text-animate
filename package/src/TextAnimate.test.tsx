@@ -287,7 +287,10 @@ describe('TextAnimate with prefers-reduced-motion', () => {
             by="text"
             onAnimationComplete={(direction) => {
               onAnimationComplete(direction);
-              setAnimate(direction === 'in' ? 'out' : 'in');
+              // Capped: a handler called at once would otherwise recurse without end
+              if (onAnimationComplete.mock.calls.length < 5) {
+                setAnimate(direction === 'in' ? 'out' : 'in');
+              }
             }}
           >
             Hello

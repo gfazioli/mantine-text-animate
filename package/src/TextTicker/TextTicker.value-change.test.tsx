@@ -138,4 +138,23 @@ describe('useTextTicker when its props change', () => {
     expect(result.current.isAnimating).toBe(false);
     expect(onCompleted).toHaveBeenCalledTimes(1);
   });
+
+  it('replays when reset() and start() are called together on a reveal started by hand', () => {
+    const onCompleted = jest.fn();
+    const props = { value: 'HELLO', animate: false, scrambleDuration: 500, onCompleted };
+    const { result } = setup(props);
+    act(() => {
+      result.current.start();
+    });
+    wait(200);
+
+    act(() => {
+      result.current.reset();
+      result.current.start();
+    });
+    wait();
+
+    expect(result.current.text).toBe('HELLO');
+    expect(onCompleted).toHaveBeenCalledTimes(1);
+  });
 });

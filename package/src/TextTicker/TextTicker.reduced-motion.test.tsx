@@ -93,6 +93,8 @@ describe('TextTicker with prefers-reduced-motion', () => {
     wait(20);
     window.matchMedia = reduce;
     rerender(element('WORLD'));
+    // Long enough for a reveal still running to write the old value back
+    wait(1500);
 
     expect(text(container)).toBe('WORLD');
   });

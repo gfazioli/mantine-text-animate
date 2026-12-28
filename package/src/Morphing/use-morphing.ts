@@ -362,6 +362,7 @@ export function useMorphing({
     } else {
       // No animation: jump to final state, and drop the morph still running
       cleanup();
+      setIsAnimating(false);
       const chars = value.split('').map((char, i) => ({
         char,
         key: `${char}-static-${i}-${counterRef.current++}`,

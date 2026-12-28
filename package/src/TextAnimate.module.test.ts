@@ -18,11 +18,11 @@ function declarationsFor(selector: string): Record<string, string> {
 }
 
 describe('TextAnimate.module.css layout', () => {
-  it('keeps each word in one nowrap inline-block so by="character" does not break words', () => {
+  it('groups each word in an inline-block without forcing nowrap, so CJK and long words can wrap', () => {
     const word = declarationsFor('.word');
 
     expect(word.display).toBe('inline-block');
-    expect(word['white-space']).toBe('nowrap');
+    expect(word['white-space']).toBeUndefined();
   });
 
   it('keeps the spaces between words inline so a line breaks after them', () => {

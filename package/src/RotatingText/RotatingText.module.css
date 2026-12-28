@@ -1,25 +1,17 @@
 .root {
   --text-animate-rotating-speed: 0.5s;
 
-  position: relative;
-  display: inline-flex;
+  display: inline-grid;
   align-items: center;
   overflow: hidden;
   vertical-align: bottom;
   height: 1lh;
 }
 
-.text {
-  display: inline-block;
-}
-
-.exiting {
-  position: absolute;
-  left: 0;
-  display: inline-block;
-}
-
+.text,
+.exiting,
 .entering {
+  grid-area: 1 / 1;
   display: inline-block;
 }
 
@@ -230,8 +222,10 @@
 /* Reduced motion: instant swap, no animation */
 @media (prefers-reduced-motion: reduce) {
   .exiting,
-  .entering {
-    animation: none;
+  .entering,
+  .exiting[data-rotating-text-animation],
+  .entering[data-rotating-text-animation] {
+    animation: none !important;
   }
 
   .exiting {

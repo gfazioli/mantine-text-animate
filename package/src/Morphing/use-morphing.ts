@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDeferredCompletion } from '../use-deferred-completion';
 
 /**
  * State of a character during morphing transition
@@ -222,6 +223,11 @@ export function useMorphing({
   const counterRef = useRef(0);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(false);
+  // Read through a ref: as a dependency, an inline handler would restart the morph on every render
+  const onCompletedRef = useRef(onCompleted);
+  onCompletedRef.current = onCompleted;
+  // Under reduced motion nothing morphs, so onCompleted is timed apart
+  const completion = useDeferredCompletion(() => onCompletedRef.current?.());
 
   const cleanup = useCallback(() => {
     if (timeoutRef.current) {
@@ -231,6 +237,7 @@ export function useMorphing({
   }, []);
 
   const completeTransition = useCallback(() => {
+    timeoutRef.current = null;
     prevValueRef.current = value;
 
     // Remove exiting characters, keep only final state
@@ -245,8 +252,8 @@ export function useMorphing({
     );
 
     setIsAnimating(false);
-    onCompleted?.();
-  }, [value, onCompleted]);
+    onCompletedRef.current?.();
+  }, [value]);
 
   const startTransition = useCallback(() => {
     // SSR guard
@@ -266,13 +273,16 @@ export function useMorphing({
         fromX: i,
         toX: i,
       }));
+      cleanup();
+      setIsAnimating(false);
       setCharacters(finalChars);
       prevValueRef.current = value;
-      onCompleted?.();
+      completion.schedule(1000 / (speed || 1));
       return;
     }
 
     cleanup();
+    completion.cancel();
 
     const chars = buildCharacters(prevValueRef.current, value, counterRef);
     setCharacters(chars);
@@ -284,7 +294,7 @@ export function useMorphing({
         completeTransition();
       }
     }, duration);
-  }, [value, speed, cleanup, completeTransition, onCompleted]);
+  }, [value, speed, cleanup, completeTransition]);
 
   const start = useCallback(() => {
     startTransition();
@@ -292,11 +302,13 @@ export function useMorphing({
 
   const stop = useCallback(() => {
     cleanup();
+    completion.cancel();
     setIsAnimating(false);
   }, [cleanup]);
 
   const reset = useCallback(() => {
     cleanup();
+    completion.cancel();
     setIsAnimating(false);
     prevValueRef.current = '';
 
@@ -336,14 +348,21 @@ export function useMorphing({
       return;
     }
 
-    if (value === prevValueRef.current) {
+    if (!animate) {
+      completion.cancel();
+    }
+
+    // A morph still running ends on its own value: going back to the previous one restarts it
+    if (value === prevValueRef.current && !timeoutRef.current) {
       return;
     }
 
     if (animate) {
       startTransition();
     } else {
-      // No animation: jump to final state
+      // No animation: jump to final state, and drop the morph still running
+      cleanup();
+      setIsAnimating(false);
       const chars = value.split('').map((char, i) => ({
         char,
         key: `${char}-static-${i}-${counterRef.current++}`,

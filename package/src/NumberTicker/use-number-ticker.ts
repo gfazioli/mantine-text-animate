@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useDeferredCompletion } from '../use-deferred-completion';
 
 /**
  * Available easing functions for the animation
@@ -147,11 +148,13 @@ export function useNumberTicker({
   const startTimeRef = useRef(0);
   const animationCompletedRef = useRef(false);
   const animateRef = useRef(animate);
-  const isFirstRenderRef = useRef(true);
 
   // Refs to track value changes
   const prevValueRef = useRef(value);
   const prevStartValueRef = useRef(startValue);
+
+  // Under reduced motion nothing counts, so onCompleted is timed apart
+  const completion = useDeferredCompletion(() => onCompleted?.());
 
   // Format the number with proper decimal places
   const formatNumber = (num: number) => {
@@ -218,6 +221,20 @@ export function useNumberTicker({
 
   // Start animation from a specific value to a target
   const startAnimationFrom = (fromValue: number, toValue: number) => {
+    // Skip animation if user prefers reduced motion, even when a count is already in flight
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      cleanupAnimation();
+      setDisplayValue(toValue);
+      setIsAnimating(false);
+      animationCompletedRef.current = true;
+      completion.schedule((delay + 1 / speed) * 1000);
+      return;
+    }
+
     // Don't restart if already animating to the same target (epsilon for float safety)
     const epsilon = 1e-10;
     if (
@@ -230,6 +247,7 @@ export function useNumberTicker({
 
     // Clean up any running animations
     cleanupAnimation();
+    completion.cancel();
 
     // Reset animation state
     startTimeRef.current = 0;
@@ -253,6 +271,7 @@ export function useNumberTicker({
   // Stop animation but keep current value
   const stop = () => {
     cleanupAnimation();
+    completion.cancel();
     setIsAnimating(false);
   };
 
@@ -263,29 +282,14 @@ export function useNumberTicker({
     animationCompletedRef.current = false;
   };
 
-  // Initialize on mount
+  // Initialize on mount. Strict Mode runs this again after the cleanup below, and has to: the
+  // cleanup cancels the count this effect started
   useEffect(() => {
-    if (isFirstRenderRef.current) {
-      isFirstRenderRef.current = false;
+    setDisplayValue(startValue);
 
-      // Skip animation if user prefers reduced motion
-      const prefersReducedMotion =
-        typeof window !== 'undefined' &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-      if (prefersReducedMotion && animate) {
-        setDisplayValue(value);
-        animationCompletedRef.current = true;
-        onCompleted?.();
-        return;
-      }
-
-      setDisplayValue(startValue);
-
-      // Start animation if animate is true
-      if (animate) {
-        startAnimationFrom(startValue, value);
-      }
+    // Start animation if animate is true
+    if (animate) {
+      startAnimationFrom(startValue, value);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: adding deps would cause animation loops
   }, []);
@@ -306,8 +310,14 @@ export function useNumberTicker({
         // Important: restart the animation always when animate becomes true
         cleanupAnimation();
         setDisplayValue(startValue); // Reset to the initial value
+
+        // The value-change effect below must not start a second count for props that
+        // changed in the same update as animate
+        prevValueRef.current = value;
+        prevStartValueRef.current = startValue;
+
         startAnimationFrom(startValue, value);
-      } else if (isAnimating) {
+      } else if (isAnimating || completion.isPending()) {
         // If animate has become false and the animation is in progress, stop it
         stop();
       }
@@ -325,7 +335,7 @@ export function useNumberTicker({
     prevStartValueRef.current = startValue;
 
     if (valueChanged || startValueChanged) {
-      if (isAnimating) {
+      if (isAnimating || completion.isPending()) {
         // If already animating, animate from current value to new target
         startAnimationFrom(displayValue, value);
       } else if (animationCompletedRef.current && valueChanged) {

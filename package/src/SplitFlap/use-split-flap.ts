@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDeferredCompletion } from '../use-deferred-completion';
 
 /**
  * Represents the state of a single character in the split-flap display
@@ -263,6 +264,9 @@ export function useSplitFlap({
     [characterSet, flipDuration, speed]
   );
 
+  // Under reduced motion nothing flips, so onCompleted is timed apart
+  const completion = useDeferredCompletion(() => onCompletedRef.current?.());
+
   /**
    * Starts the split-flap animation
    */
@@ -289,12 +293,16 @@ export function useSplitFlap({
       setIsAnimating(false);
       isAnimatingRef.current = false;
       animationCompletedRef.current = true;
-      onCompletedRef.current?.();
+      clearAllTimeouts();
+      const lastStart = staggerDelay * Math.max(0, targetText.length - 1);
+      const flipsMs = ((characterSet.length + 1) * flipDuration) / speed;
+      completion.schedule(delay * 1000 + lastStart + flipsMs);
       return;
     }
 
     // Clear any existing animation
     clearAllTimeouts();
+    completion.cancel();
 
     // Reset characters to spaces
     setCharacters(createInitialCharacters(targetText.length));
@@ -356,6 +364,7 @@ export function useSplitFlap({
    */
   const stop = useCallback(() => {
     clearAllTimeouts();
+    completion.cancel();
     setIsAnimating(false);
     isAnimatingRef.current = false;
   }, [clearAllTimeouts]);
@@ -365,6 +374,7 @@ export function useSplitFlap({
    */
   const reset = useCallback(() => {
     clearAllTimeouts();
+    completion.cancel();
     setCharacters(createInitialCharacters(targetText.length));
     setIsAnimating(false);
     isAnimatingRef.current = false;
@@ -379,7 +389,7 @@ export function useSplitFlap({
       if (animate && !isAnimatingRef.current) {
         animationCompletedRef.current = false;
         start();
-      } else if (!animate && isAnimatingRef.current) {
+      } else if (!animate && (isAnimatingRef.current || completion.isPending())) {
         stop();
       }
     } else if (animate && !isAnimatingRef.current && !animationCompletedRef.current) {
@@ -389,7 +399,7 @@ export function useSplitFlap({
 
   // Handle value changes
   useEffect(() => {
-    if (isAnimatingRef.current) {
+    if (isAnimatingRef.current || completion.isPending()) {
       // Restart with new value
       start();
     } else if (animationCompletedRef.current) {

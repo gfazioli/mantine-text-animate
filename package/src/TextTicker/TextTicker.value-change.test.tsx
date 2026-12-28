@@ -69,25 +69,27 @@ describe('useTextTicker when its props change', () => {
   });
 
   it('carries on to the new value when started by hand', () => {
-    const { result, rerender } = setup({ value: 'HELLO', animate: false });
+    const scrambleDuration = 2000;
+    const { result, rerender } = setup({ value: 'HELLO', animate: false, scrambleDuration });
     act(() => {
       result.current.start();
     });
     wait(200);
 
-    rerender({ value: 'GOODBYE', animate: false });
-    wait();
+    rerender({ value: 'GOODBYE', animate: false, scrambleDuration });
+    wait(4000);
 
     expect(result.current.text).toBe('GOODBYE');
   });
 
   it('stops when animate turns false as the value changes', () => {
     const onCompleted = jest.fn();
-    const { result, rerender } = setup({ value: 'HELLO', onCompleted });
+    const props = { value: 'HELLO', scrambleDuration: 2000, onCompleted };
+    const { result, rerender } = setup(props);
     wait(200);
 
-    rerender({ value: 'GOODBYE', animate: false, onCompleted });
-    wait();
+    rerender({ ...props, value: 'GOODBYE', animate: false });
+    wait(4000);
 
     expect(result.current.isAnimating).toBe(false);
     expect(onCompleted).not.toHaveBeenCalled();
@@ -95,15 +97,45 @@ describe('useTextTicker when its props change', () => {
 
   it('stays stopped after stop()', () => {
     const onCompleted = jest.fn();
-    const { result } = setup({ value: 'HELLO', onCompleted });
+    const { result } = setup({ value: 'HELLO', scrambleDuration: 2000, onCompleted });
     wait(200);
 
     act(() => {
       result.current.stop();
     });
-    wait();
+    wait(4000);
 
     expect(result.current.isAnimating).toBe(false);
     expect(onCompleted).not.toHaveBeenCalled();
+  });
+
+  it('shows a new value when a later reveal is interrupted', () => {
+    const scrambleDuration = 500;
+    const { result, rerender } = setup({ value: 'HELLO', scrambleDuration });
+    wait();
+    rerender({ value: 'FIFTH', scrambleDuration });
+    wait(100);
+    rerender({ value: 'FIFTH', animate: false, scrambleDuration });
+
+    rerender({ value: 'SIXTH', animate: false, scrambleDuration });
+    wait();
+
+    expect(result.current.text).toBe('SIXTH');
+  });
+
+  it('restarts when stop() and start() are called together', () => {
+    const onCompleted = jest.fn();
+    const { result } = setup({ value: 'HELLO', scrambleDuration: 500, onCompleted });
+    wait(200);
+
+    act(() => {
+      result.current.stop();
+      result.current.start();
+    });
+    wait();
+
+    expect(result.current.text).toBe('HELLO');
+    expect(result.current.isAnimating).toBe(false);
+    expect(onCompleted).toHaveBeenCalledTimes(1);
   });
 });

@@ -54,7 +54,10 @@ describe.each(CASES)('%s with prefers-reduced-motion', (_name, Component: any, d
             value={`STOP ${stop}`}
             onCompleted={() => {
               onCompleted();
-              setStop((previous) => (previous + 1) % 10);
+              // Capped: a handler called at once would otherwise recurse without end
+              if (onCompleted.mock.calls.length < 5) {
+                setStop((previous) => previous + 1);
+              }
             }}
           />
         );

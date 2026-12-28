@@ -215,7 +215,10 @@ describe('NumberTicker with prefers-reduced-motion', () => {
           value={value}
           onCompleted={() => {
             onCompleted();
-            setValue((previous) => previous + 1);
+            // Capped: a handler called at once would otherwise recurse without end
+            if (onCompleted.mock.calls.length < 5) {
+              setValue((previous) => previous + 1);
+            }
           }}
         />
       );

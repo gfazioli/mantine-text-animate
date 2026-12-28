@@ -102,7 +102,12 @@ describe('TextTicker with prefers-reduced-motion', () => {
 
   it('keeps the pace when onCompleted calls start() again, and stop() ends it', () => {
     let restart = () => {};
-    const onCompleted = jest.fn(() => restart());
+    // Capped: a handler called at once would otherwise recurse without end
+    const onCompleted: jest.Mock = jest.fn(() => {
+      if (onCompleted.mock.calls.length < 5) {
+        restart();
+      }
+    });
     const { result } = renderHook(() =>
       useTextTicker({ value: 'HELLO', animate: false, onCompleted })
     );

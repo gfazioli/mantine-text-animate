@@ -13,10 +13,9 @@
   font: inherit;
 }
 
-/* With by="character" every character is its own inline-block segment, so without grouping
-   the browser may break a line between any two of them. Non-space characters share one
-   `.word` group; the spaces between words stay inline. The group does not force nowrap, so
-   CJK text, long words and URLs keep the browser's normal line-break opportunities. */
+/* With by="character" every character is an inline-block of its own, and a line may break between
+   any two of those. The characters that plain text keeps on one line share a `.word`, and the
+   spaces stay inline between them. No nowrap here: a word longer than the line still wraps. */
 .word {
   display: inline-block;
 }

@@ -5,6 +5,10 @@ import React, { useState } from 'react';
 import { TextAnimate } from './TextAnimate';
 import classes from './TextAnimate.module.css';
 
+function Provider({ children }: { children: React.ReactNode }) {
+  return <MantineProvider env="test">{children}</MantineProvider>;
+}
+
 describe('TextAnimate', () => {
   it('renders without crashing', () => {
     const { container } = render(<TextAnimate>Hello</TextAnimate>);
@@ -100,23 +104,71 @@ describe('TextAnimate', () => {
     expect(words.map((word) => word.textContent)).toEqual(['one\u00A0two', 'three']);
   });
 
-  it('groups a CJK sentence without spaces so its characters can wrap inside the group', () => {
-    const text = '隣の客はよく柿食う客だ';
+  it('lets a line break between the characters of a CJK sentence', () => {
+    const text = '隣の客は、よく柿食う';
     const { container } = render(
       <TextAnimate animate="in" by="character">
         {text}
       </TextAnimate>
     );
     const root = container.querySelector('[aria-live="polite"]')!;
-    const words = Array.from(root.children).filter((child) =>
-      child.classList.contains(classes.word)
-    );
 
     expect(root.textContent).toBe(text);
-    expect(words).toHaveLength(1);
-    expect(words[0].textContent).toBe(text);
-    expect(root.querySelectorAll('[data-text-animate="in"]')).toHaveLength([...text].length);
-    expect(words[0]).not.toHaveStyle({ whiteSpace: 'nowrap' });
+    expect(Array.from(root.children).map((child) => child.textContent)).toEqual([
+      '隣',
+      'の',
+      '客',
+      'は、',
+      'よ',
+      'く',
+      '柿',
+      '食',
+      'う',
+    ]);
+    expect(root.querySelectorAll('[data-text-animate="in"]')).toHaveLength(text.length);
+  });
+
+  it('keeps the words after an edit mounted, so they do not animate again', () => {
+    const text = (value: string) => (
+      <TextAnimate animate="in" by="character">
+        {value}
+      </TextAnimate>
+    );
+    const { container, rerender } = renderInProvider(text('3 items left'), {
+      wrapper: Provider,
+    });
+    const segments = () => Array.from(container.querySelectorAll('[data-text-animate="in"]'));
+    const before = segments();
+
+    rerender(text('12 items left'));
+
+    const added = segments().filter((segment) => !before.includes(segment));
+    expect(added.map((segment) => segment.textContent)).toEqual(['2']);
+    expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent('12 items left');
+  });
+
+  it('animates an emoji as one character', () => {
+    const { container } = render(
+      <TextAnimate animate="in" by="character" segmentDelay={0.5}>
+        a👋b
+      </TextAnimate>
+    );
+    const segments = Array.from(container.querySelectorAll('[data-text-animate="in"]'));
+
+    expect(segments.map((segment) => segment.textContent)).toEqual(['a', '👋', 'b']);
+    expect(segments[2]).toHaveStyle({ animationDelay: '1s' });
+  });
+
+  it('gives the words no class of their own when unstyled', () => {
+    const { container } = render(
+      <TextAnimate animate="in" by="character" unstyled>
+        ab cd
+      </TextAnimate>
+    );
+
+    expect(container.querySelectorAll('[data-text-animate="in"]')).toHaveLength(5);
+    expect(container.querySelector(`.${classes.word}`)).toBeNull();
+    expect(container.querySelector(`.${classes.space}`)).toBeNull();
   });
 
   it('splits text by line when by="line"', () => {
@@ -300,10 +352,6 @@ describe('TextAnimate with prefers-reduced-motion', () => {
     });
 
   // A stable wrapper: the rerender of @mantine-tests/core's render mounts the tree again
-  function Provider({ children }: { children: React.ReactNode }) {
-    return <MantineProvider env="test">{children}</MantineProvider>;
-  }
-
   it.each(['in', 'out'] as const)('completes on mount when animate="%s"', (animate) => {
     mockReducedMotion(true);
     const onAnimationComplete = jest.fn();

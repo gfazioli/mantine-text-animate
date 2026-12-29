@@ -17,6 +17,7 @@ import {
 import { useMergedRef } from '@mantine/hooks';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Gradient } from './Gradient/Gradient';
+import { groupCharacters, splitCharacters } from './group-characters';
 import { Highlight } from './Highlight/Highlight';
 import { Morphing } from './Morphing/Morphing';
 import { NumberTicker } from './NumberTicker/NumberTicker';
@@ -285,33 +286,6 @@ const containerStyles: React.CSSProperties = {
   minHeight: '1em',
 };
 
-interface CharacterWordGroup {
-  characters: string[];
-  start: number;
-  word: boolean;
-}
-
-// With by="character" each character is an inline-block segment of its own, so the browser
-// may break a line between any two of them. Grouping a word into one nowrap inline-block
-// (see `.word`) keeps the line breaks between words, where plain text breaks them.
-function groupCharacterSegments(segments: string[]): CharacterWordGroup[] {
-  const groups: CharacterWordGroup[] = [];
-
-  segments.forEach((character, index) => {
-    // A no-break space keeps its neighbours in one word, as it does in plain text.
-    const breaksLine = /\s/.test(character) && !/[\u00A0\u2007\u202F]/.test(character);
-    const previous = groups[groups.length - 1];
-
-    if (previous?.word && !breaksLine) {
-      previous.characters.push(character);
-    } else {
-      groups.push({ characters: [character], start: index, word: !breaksLine });
-    }
-  });
-
-  return groups;
-}
-
 const varsResolver = createVarsResolver<TextAnimateFactory>((_, { animateProps }) => ({
   root: {
     '--text-animate-translation-distance': animateProps?.translateDistance
@@ -458,7 +432,7 @@ export const TextAnimate = polymorphicFactory<TextAnimateFactory>((_props) => {
       segments = children.split(/(\s+)/);
       break;
     case 'character':
-      segments = children.split('');
+      segments = splitCharacters(children);
       break;
     case 'line':
       segments = children.split('\n');
@@ -561,12 +535,17 @@ export const TextAnimate = polymorphicFactory<TextAnimateFactory>((_props) => {
     );
   }
 
-  const renderSegment = (segment: string, index: number, segmentClassName?: string) => (
+  const renderSegment = (
+    segment: string,
+    index: number,
+    key: React.Key = `${by}-${effectiveAnimate}-${index}`,
+    segmentClassName?: string
+  ) => (
     <Text
       data-text-animate={effectiveAnimate}
       data-text-animate-animation={animation}
       data-animating={isAnimating || undefined}
-      key={`${by}-${effectiveAnimate}-${index}`}
+      key={key}
       {...getStyles('segment', {
         className: segmentClassName,
         style: {
@@ -595,17 +574,26 @@ export const TextAnimate = polymorphicFactory<TextAnimateFactory>((_props) => {
       aria-live="polite"
     >
       {by === 'character'
-        ? groupCharacterSegments(segments).map((group) =>
-            group.word ? (
-              <span key={`${by}-word-${effectiveAnimate}-${group.start}`} className={classes.word}>
+        ? groupCharacters(segments).map((group, position) => {
+            // Keyed by its position among the groups, not in the text: when an edit makes a word
+            // longer or shorter, the words after it stay mounted instead of animating again
+            const key = `${by}-${effectiveAnimate}-group-${position}`;
+
+            return group.word ? (
+              <span key={key} className={unstyled ? undefined : classes.word}>
                 {group.characters.map((character, offset) =>
-                  renderSegment(character, group.start + offset)
+                  renderSegment(character, group.start + offset, offset)
                 )}
               </span>
             ) : (
-              renderSegment(group.characters[0], group.start, classes.space)
-            )
-          )
+              renderSegment(
+                group.characters[0],
+                group.start,
+                key,
+                unstyled ? undefined : classes.space
+              )
+            );
+          })
         : segments.map((segment, i) => renderSegment(segment, i))}
     </Box>
   );

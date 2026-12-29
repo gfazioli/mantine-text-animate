@@ -18,7 +18,7 @@ function declarationsFor(selector: string): Record<string, string> {
 }
 
 describe('TextAnimate.module.css layout', () => {
-  it('groups each word in an inline-block without forcing nowrap, so CJK and long words can wrap', () => {
+  it('groups each word in an inline-block without forcing nowrap, so a long word can wrap', () => {
     const word = declarationsFor('.word');
 
     expect(word.display).toBe('inline-block');

@@ -2,7 +2,7 @@
 
 > A Mantine component that allows you to animate text with various effects. Additionally, it provides other sub components such as TextAnimate.TextTicker, TextAnimate.Typewriter, TextAnimate.NumberTicker, and TextAnimate.Spinner. You can also use three useful hooks: useTextTicker, useTypewriter, and useNumberTicker.
 
-- Version: 4.1.0
+- Version: 4.1.1
 - Install: `npm install @gfazioli/mantine-text-animate`
 - Import: `import { TextAnimate } from '@gfazioli/mantine-text-animate';`
 - Styles, required once at the root of the application, after `@mantine/core/styles.css`: `import '@gfazioli/mantine-text-animate/styles.css';`
@@ -536,6 +536,8 @@ function Demo() {
 ### onCharType and pauseAt
 
 The `onCharType` callback is called for each character typed, receiving the character and its index. Combined with `pauseAt`, you can create dramatic pauses at specific character positions — for example, pausing after punctuation for a more natural typing rhythm.
+
+The index is the position in the string where the character starts, the one `indexOf` returns. An emoji is typed as one character, so the index after it grows by its `length`.
 
 ```tsx
 import { useMemo, useState } from 'react';
@@ -1833,10 +1835,10 @@ function Demo() {
 | `leftSection` | `React.ReactNode` | - | The left section to display before the text |
 | `loop` | `boolean` | `true` | Whether to loop through the texts |
 | `multiline` | `boolean` | `false` | Whether to display text in multiple lines |
-| `onCharType` | `(char: string, index: number) => void` | - | Callback function called for each character typed @param char The character that was typed @param index The index of the character in the current text |
+| `onCharType` | `(char: string, index: number) => void` | - | Callback function called for each character typed @param char The character that was typed: an emoji is one, whatever its `length` @param index The position in the current text where the character starts |
 | `onTypeEnd` | `() => void` | - | Callback function to be called when the typing animation ends |
 | `onTypeLoop` | `() => void` | - | Callback function to be called when the typing animation is looped and the animation is about to start again |
-| `pauseAt` | `Record<number, number>` | - | Map of character indices to custom pause durations (in milliseconds) The typing will pause for the specified duration at the given character index @example { 5: 1000, 10: 500 } — pause 1s after char 5, 500ms after char 10 |
+| `pauseAt` | `Record<number, number>` | - | Map of character indices to custom pause durations (in milliseconds) The typing will pause for the specified duration at the given character index, the one `indexOf` returns @example { 5: 1000, 10: 500 } — pause 1s after char 5, 500ms after char 10 |
 | `soundVolume` | `number` | `0.3` | Volume of the typing sound (0 to 1) |
 | `speed` | `number` | `1` | Animation speed multiplier (higher = faster) |
 | `value` | `string \| string[]` | required | The text or array of texts to display in typewriter effect |

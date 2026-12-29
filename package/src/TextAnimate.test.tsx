@@ -1,7 +1,7 @@
 import { render } from '@mantine-tests/core';
 import { MantineProvider } from '@mantine/core';
-import { act, render as renderInProvider } from '@testing-library/react';
-import React, { useState } from 'react';
+import { act, fireEvent, render as renderInProvider } from '@testing-library/react';
+import React, { Activity, useLayoutEffect, useRef, useState } from 'react';
 import { TextAnimate } from './TextAnimate';
 import classes from './TextAnimate.module.css';
 
@@ -128,23 +128,376 @@ describe('TextAnimate', () => {
     expect(root.querySelectorAll('[data-text-animate="in"]')).toHaveLength(text.length);
   });
 
-  it('keeps the words after an edit mounted, so they do not animate again', () => {
-    const text = (value: string) => (
-      <TextAnimate animate="in" by="character">
-        {value}
-      </TextAnimate>
-    );
-    const { container, rerender } = renderInProvider(text('3 items left'), {
+  describe('after an edit in place', () => {
+    const { getAnimations } = document;
+    const animations = new Map<Element, { startTime: number | null; playState: string }>();
+    let animationsArePlaying = false;
+    const animationOf = (segment: Element) => {
+      if (!animations.has(segment)) {
+        animations.set(segment, {
+          startTime: null,
+          playState: animationsArePlaying ? 'running' : 'finished',
+        });
+      }
+      return animations.get(segment)!;
+    };
+
+    // jsdom has no Web Animations: each segment gets one, which has not started yet
+    beforeEach(() => {
+      animations.clear();
+      animationsArePlaying = false;
+      document.getAnimations = () =>
+        Array.from(document.querySelectorAll('[data-text-animate]'), (target) =>
+          Object.assign(animationOf(target), { effect: { target } })
+        ) as unknown as Animation[];
+    });
+
+    afterEach(() => {
+      document.getAnimations = getAnimations;
+    });
+
+    it.each([
+      ['3 items left', '12 items left', 't'],
+      ['Uploading 3 files to it', 'Uploading files to it', ''],
+      ['a well known fact', 'a well-known fact', ''],
+      ['你好 Mantine 用户', '你们好 Mantine 用户', '户'],
+    ])('animates only what makes the text longer, from %j to %j', (from, to, added) => {
+      const onAnimationStart = jest.fn();
+      const onAnimationEnd = jest.fn();
+      const text = (value: string) => (
+        <TextAnimate
+          animate="in"
+          by="character"
+          onAnimationStart={onAnimationStart}
+          onAnimationEnd={onAnimationEnd}
+        >
+          {value}
+        </TextAnimate>
+      );
+      const { container, rerender } = renderInProvider(text(from), { wrapper: Provider });
+      const segments = () => Array.from(container.querySelectorAll('[data-text-animate="in"]'));
+      const before = segments();
+      before.forEach((segment, index) => {
+        animationOf(segment).startTime = 100 + index;
+      });
+
+      rerender(text(to));
+
+      expect(container.querySelector('[aria-live="polite"]')!.textContent).toBe(to);
+      segments().forEach((segment, index) => {
+        expect(animationOf(segment).startTime).toBe(index < from.length ? 100 + index : null);
+      });
+
+      // The browser still sends the events of the ones it finds already over
+      const mounted = segments().filter((segment) => !before.includes(segment));
+      mounted.forEach((segment) => {
+        fireEvent.animationStart(segment);
+        fireEvent.animationEnd(segment);
+      });
+      expect(mounted.length).toBeGreaterThan(added.length);
+      expect(onAnimationStart).toHaveBeenCalledTimes(added.length);
+      expect(onAnimationEnd).toHaveBeenCalledTimes(added.length);
+    });
+
+    it('completes when an edit of the same length takes away the last ones animating', () => {
+      const onAnimationComplete = jest.fn();
+      const text = (value: string) => (
+        <TextAnimate animate="in" by="character" onAnimationComplete={onAnimationComplete}>
+          {value}
+        </TextAnimate>
+      );
+      // On mount the animations are still running
+      animationsArePlaying = true;
+      const { container, rerender } = renderInProvider(text('a b'), { wrapper: Provider });
+      const segments = () => Array.from(container.querySelectorAll('[data-text-animate="in"]'));
+      const before = segments();
+      before.forEach((segment) => {
+        animationOf(segment).startTime = 100;
+        fireEvent.animationStart(segment);
+      });
+      expect(onAnimationComplete).not.toHaveBeenCalled();
+
+      animationsArePlaying = false;
+      rerender(text(' ab'));
+      before
+        .filter((segment) => segment.isConnected)
+        .forEach((segment) => fireEvent.animationEnd(segment));
+
+      expect(onAnimationComplete).toHaveBeenCalledTimes(1);
+    });
+
+    it('plays the whole text again when its panel is hidden and shown', async () => {
+      let setMode: (mode: 'visible' | 'hidden') => void;
+      // Changing tab does not render the text again
+      const Panel = ({ children }: { children: React.ReactNode }) => {
+        const [mode, set] = useState<'visible' | 'hidden'>('visible');
+        setMode = set;
+        return <Activity mode={mode}>{children}</Activity>;
+      };
+      const panel = (value: string) => (
+        <Panel>
+          <TextAnimate animate="in" by="character">
+            {value}
+          </TextAnimate>
+        </Panel>
+      );
+      const { container, rerender } = renderInProvider(panel('12 items left'), {
+        wrapper: Provider,
+      });
+      const segments = () => Array.from(container.querySelectorAll('[data-text-animate="in"]'));
+      segments().forEach((segment) => {
+        animationOf(segment).startTime = 100;
+      });
+      rerender(panel('9 items left'));
+      expect(animationOf(segments()[3]).startTime).toBe(100);
+
+      // The browser gives every segment a new animation when the panel is shown
+      await act(async () => setMode('hidden'));
+      animations.clear();
+      await act(async () => setMode('visible'));
+
+      segments().forEach((segment) => expect(animationOf(segment).startTime).toBeNull());
+    });
+
+    it('asks the browser once for all the components of a commit', () => {
+      const spy = jest.spyOn(document, 'getAnimations');
+      const list = (value: string) =>
+        Array.from({ length: 20 }, (_, index) => (
+          <TextAnimate key={index} animate="in" by="character">
+            {value}
+          </TextAnimate>
+        ));
+      const { rerender } = renderInProvider(list('3 items'), { wrapper: Provider });
+      expect(spy).toHaveBeenCalledTimes(1);
+
+      // Once before the edit and once after
+      rerender(list('12 items'));
+      expect(spy.mock.calls.length).toBeLessThanOrEqual(3);
+    });
+  });
+
+  describe('when the server rendered it', () => {
+    const { getAnimations } = document;
+
+    afterEach(() => {
+      document.getAnimations = getAnimations;
+      jest.useRealTimers();
+    });
+
+    it.each([
+      ['all of it is over', 2],
+      ['some of it is over', 1],
+    ])('completes, and a loop goes on, if %s before React takes over', (_, over) => {
+      jest.useFakeTimers();
+      const onAnimationComplete = jest.fn();
+      // What React finds when it hydrates: segments whose animation has already run
+      document.getAnimations = () =>
+        Array.from(document.querySelectorAll('[data-text-animate="in"]'), (target, index) => ({
+          effect: { target },
+          playState: index < over ? 'finished' : 'running',
+        })) as unknown as Animation[];
+
+      const { container } = renderInProvider(
+        <TextAnimate animate="loop" by="character" onAnimationComplete={onAnimationComplete}>
+          Hi
+        </TextAnimate>,
+        { wrapper: Provider }
+      );
+      const segments = () => Array.from(container.querySelectorAll('[data-text-animate]'));
+      segments()
+        .slice(over)
+        .forEach((segment) => fireEvent.animationEnd(segment));
+
+      expect(onAnimationComplete).toHaveBeenCalledTimes(1);
+      act(() => {
+        jest.advanceTimersByTime(2000);
+      });
+      expect(segments()[0]).toHaveAttribute('data-text-animate', 'out');
+    });
+  });
+
+  describe('in a panel that is hidden and shown again', () => {
+    it('does not complete again when its animation is over at once', () => {
+      const { getAnimations } = document;
+      const onAnimationComplete = jest.fn();
+      const panel = (mode: 'visible' | 'hidden') => (
+        <Activity mode={mode}>
+          <TextAnimate animate="in" duration={0} onAnimationComplete={onAnimationComplete}>
+            Hello world
+          </TextAnimate>
+        </Activity>
+      );
+      document.getAnimations = () =>
+        Array.from(document.querySelectorAll('[data-text-animate="in"]'), (target) => ({
+          effect: { target },
+          playState: 'finished',
+        })) as unknown as Animation[];
+
+      try {
+        const { rerender } = renderInProvider(panel('visible'), { wrapper: Provider });
+        rerender(panel('hidden'));
+        rerender(panel('visible'));
+        expect(onAnimationComplete).toHaveBeenCalledTimes(1);
+      } finally {
+        document.getAnimations = getAnimations;
+      }
+    });
+
+    const setup = (animate: 'in' | 'loop') => {
+      const onAnimationComplete = jest.fn();
+      const panel = (mode: 'visible' | 'hidden') => (
+        <Activity mode={mode}>
+          <TextAnimate animate={animate} by="word" onAnimationComplete={onAnimationComplete}>
+            Hello
+          </TextAnimate>
+        </Activity>
+      );
+      const { container, rerender } = renderInProvider(panel('visible'), { wrapper: Provider });
+      const segment = () => container.querySelector('[data-text-animate]')!;
+
+      return {
+        onAnimationComplete,
+        segment,
+        // The browser runs the CSS animation from the start when it is shown
+        play: () => {
+          fireEvent.animationStart(segment());
+          fireEvent.animationEnd(segment());
+        },
+        hideAndShow: () => {
+          rerender(panel('hidden'));
+          rerender(panel('visible'));
+        },
+      };
+    };
+
+    it('does not complete again when the browser replays the animation', () => {
+      const { onAnimationComplete, segment, play, hideAndShow } = setup('in');
+      play();
+      hideAndShow();
+      play();
+      hideAndShow();
+
+      expect(onAnimationComplete).toHaveBeenCalledTimes(1);
+      expect(segment()).not.toHaveAttribute('data-animating');
+    });
+
+    it('completes once under reduced motion, however often it is shown', () => {
+      jest.useFakeTimers();
+      const originalMatchMedia = window.matchMedia;
+      window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+        matches: query.includes('reduce'),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+
+      try {
+        const { onAnimationComplete, hideAndShow } = setup('in');
+        for (let shown = 0; shown < 3; shown++) {
+          act(() => {
+            jest.advanceTimersByTime(1000);
+          });
+          hideAndShow();
+        }
+        expect(onAnimationComplete).toHaveBeenCalledTimes(1);
+      } finally {
+        window.matchMedia = originalMatchMedia;
+        jest.useRealTimers();
+      }
+    });
+
+    it('goes on with a loop hidden during its pause', () => {
+      jest.useFakeTimers();
+      try {
+        const { segment, play, hideAndShow } = setup('loop');
+        play();
+        hideAndShow();
+        expect(segment()).toHaveAttribute('data-text-animate', 'in');
+
+        act(() => {
+          jest.advanceTimersByTime(2000);
+        });
+        expect(segment()).toHaveAttribute('data-text-animate', 'out');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+  });
+
+  it('counts an animation that is over before the effects of the new direction run', () => {
+    const onAnimationComplete = jest.fn();
+    // A layout effect of the parent runs before the effects that wait for the paint
+    const Parent = ({ animate }: { animate: 'in' | 'out' }) => {
+      const ref = useRef<HTMLDivElement>(null);
+      useLayoutEffect(() => {
+        ref
+          .current!.querySelector('[data-text-animate="out"]')
+          ?.dispatchEvent(new Event('animationend', { bubbles: true }));
+      }, [animate]);
+
+      return (
+        <div ref={ref}>
+          <TextAnimate animate={animate} by="word" onAnimationComplete={onAnimationComplete}>
+            Hello world
+          </TextAnimate>
+        </div>
+      );
+    };
+    const { container, rerender } = renderInProvider(<Parent animate="in" />, {
       wrapper: Provider,
     });
-    const segments = () => Array.from(container.querySelectorAll('[data-text-animate="in"]'));
-    const before = segments();
 
-    rerender(text('12 items left'));
+    rerender(<Parent animate="out" />);
+    const [, ...rest] = container.querySelectorAll('[data-text-animate="out"]');
+    rest.forEach((segment) => fireEvent.animationEnd(segment));
 
-    const added = segments().filter((segment) => !before.includes(segment));
-    expect(added.map((segment) => segment.textContent)).toEqual(['2']);
-    expect(container.querySelector('[aria-live="polite"]')).toHaveTextContent('12 items left');
+    expect(onAnimationComplete).toHaveBeenCalledTimes(1);
+    expect(onAnimationComplete).toHaveBeenCalledWith('out');
+  });
+
+  describe('completion after an edit in place', () => {
+    const setup = (from: string, to: string) => {
+      const onAnimationComplete = jest.fn();
+      const text = (value: string) => (
+        <TextAnimate animate="in" by="character" onAnimationComplete={onAnimationComplete}>
+          {value}
+        </TextAnimate>
+      );
+      const { container, rerender } = renderInProvider(text(from), { wrapper: Provider });
+      const segments = () => Array.from(container.querySelectorAll('[data-text-animate="in"]'));
+
+      return { onAnimationComplete, segments, edit: () => rerender(text(to)) };
+    };
+
+    it('completes again once the added characters have animated', () => {
+      const { onAnimationComplete, segments, edit } = setup('Processing file', 'Processed files');
+      const before = segments();
+      before.forEach((segment) => fireEvent.animationEnd(segment));
+      expect(onAnimationComplete).toHaveBeenCalledTimes(1);
+
+      edit();
+      const added = segments().filter((segment) => !before.includes(segment));
+      expect(added).not.toHaveLength(0);
+      added.forEach((segment) => fireEvent.animationStart(segment));
+      expect(onAnimationComplete).toHaveBeenCalledTimes(1);
+
+      added.forEach((segment) => fireEvent.animationEnd(segment));
+      expect(onAnimationComplete).toHaveBeenCalledTimes(2);
+      expect(segments()[0]).not.toHaveAttribute('data-animating');
+    });
+
+    it('completes when the edit takes away the only characters still animating', () => {
+      const { onAnimationComplete, segments, edit } = setup('Hello there', 'Hello');
+      const [first] = segments();
+      fireEvent.animationStart(first);
+      segments()
+        .slice(0, 5)
+        .forEach((segment) => fireEvent.animationEnd(segment));
+      expect(onAnimationComplete).not.toHaveBeenCalled();
+
+      edit();
+      expect(onAnimationComplete).toHaveBeenCalledTimes(1);
+      expect(first).not.toHaveAttribute('data-animating');
+    });
   });
 
   it('animates an emoji as one character', () => {

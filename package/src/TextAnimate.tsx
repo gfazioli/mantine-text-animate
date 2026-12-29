@@ -14,7 +14,7 @@ import {
   type TextStylesNames,
   type TextVariant,
 } from '@mantine/core';
-import { useMergedRef } from '@mantine/hooks';
+import { useIsomorphicEffect, useMergedRef } from '@mantine/hooks';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Gradient } from './Gradient/Gradient';
 import { groupCharacters, splitCharacters } from './group-characters';
@@ -286,6 +286,54 @@ const containerStyles: React.CSSProperties = {
   minHeight: '1em',
 };
 
+type SegmentAnimations = {
+  moment: 'render' | 'commit';
+  scope: Node;
+  animations: Map<Element | null, Animation>;
+};
+
+// In Chromium the cost of a call grows with all the animations on the page, so the components
+// that render or commit together share one
+let shared: SegmentAnimations | null = null;
+
+/** The animations on the page by element, as they are before (`render`) or after (`commit`) an edit */
+function getAnimationsByElement(moment: SegmentAnimations['moment'], scope: Node) {
+  if (shared?.moment === moment && shared.scope === scope) {
+    return shared.animations;
+  }
+
+  const current: SegmentAnimations = { moment, scope, animations: new Map() };
+  (scope as Document).getAnimations?.().forEach((animation) => {
+    const effect = animation.effect as KeyframeEffect | null;
+    if (effect && !effect.pseudoElement) {
+      current.animations.set(effect.target, animation);
+    }
+  });
+
+  shared = current;
+  queueMicrotask(() => {
+    if (shared === current) {
+      shared = null;
+    }
+  });
+
+  return current.animations;
+}
+
+/** The segments on the page, in the order of the text, each with its animation and when it began */
+function getSegmentAnimations(moment: SegmentAnimations['moment'], root: Element | null) {
+  if (!root) {
+    return [];
+  }
+
+  const animations = getAnimationsByElement(moment, root.getRootNode());
+
+  return Array.from(root.querySelectorAll('[data-text-animate]'), (segment) => {
+    const animation = animations.get(segment);
+    return { segment, animation, startTime: animation?.startTime ?? null };
+  });
+}
+
 const varsResolver = createVarsResolver<TextAnimateFactory>((_, { animateProps }) => ({
   root: {
     '--text-animate-translation-distance': animateProps?.translateDistance
@@ -342,22 +390,19 @@ export const TextAnimate = polymorphicFactory<TextAnimateFactory>((_props) => {
   // When a segment's animation starts, in seconds
   const segmentStart = (index: number) => (delay ?? 0) + index * staggerTiming;
 
-  // Track completed segment animations and will-change lifecycle
-  const completedCountRef = useRef(0);
+  // The segments whose animation has ended, and the will-change lifecycle
+  const completedRef = useRef(new Set<Element>());
+
+  // Under reduced motion, whether the direction on screen has completed
+  const timedCompletionRef = useRef(false);
+
+  // The segments that an edit mounted again when their animation was already over
+  const settledRef = useRef(new WeakSet<Element>());
   const [isAnimating, setIsAnimating] = useState(false);
 
   // Loop mode state machine
   const [loopPhase, setLoopPhase] = useState<'in' | 'out'>('in');
   const loopTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  // Cleanup loop timer on unmount
-  useEffect(() => {
-    return () => {
-      if (loopTimerRef.current) {
-        clearTimeout(loopTimerRef.current);
-      }
-    };
-  }, []);
 
   // IntersectionObserver for trigger="inView"
   const inViewRef = useRef<HTMLElement>(null);
@@ -400,11 +445,13 @@ export const TextAnimate = polymorphicFactory<TextAnimateFactory>((_props) => {
   const prefersReducedMotion =
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Reset counter when effective animation direction changes (includes loop phase transitions)
+  // Start over when effective animation direction changes (includes loop phase transitions), before
+  // the new segments can send an event: a very short animation is over within a frame
   const prevEffectiveRef = useRef(effectiveAnimate);
-  useEffect(() => {
+  useIsomorphicEffect(() => {
     if (effectiveAnimate !== prevEffectiveRef.current) {
-      completedCountRef.current = 0;
+      completedRef.current.clear();
+      timedCompletionRef.current = false;
       prevEffectiveRef.current = effectiveAnimate;
 
       // Under reduced motion no animation runs: completion is timed further down
@@ -451,44 +498,149 @@ export const TextAnimate = polymorphicFactory<TextAnimateFactory>((_props) => {
       clearTimeout(loopTimerRef.current);
     }
     loopTimerRef.current = setTimeout(() => {
+      loopTimerRef.current = null;
       setLoopPhase((prev) => (prev === 'in' ? 'out' : 'in'));
     }, loopDelay ?? 2000);
   }, [animate, loopDelay]);
 
-  // Handle animation events — hooks must be called before early returns
-  const handleOnAnimationStart = useCallback(() => {
-    setIsAnimating(true);
-    onAnimationStart?.(effectiveAnimate as 'in' | 'out');
-  }, [onAnimationStart, effectiveAnimate]);
-
-  const handleOnAnimationEnd = useCallback(() => {
-    onAnimationEnd?.(effectiveAnimate as 'in' | 'out');
-    completedCountRef.current += 1;
-    if (completedCountRef.current === segments.length) {
-      setIsAnimating(false);
-      onAnimationComplete?.(effectiveAnimate as 'in' | 'out');
-
-      // Loop mode: schedule next phase transition
+  // A hidden Tabs or Accordion panel runs the cleanups and keeps the state: the pause that was
+  // running starts again when the panel is shown
+  useEffect(() => {
+    if (loopTimerRef.current) {
       scheduleNextLoopPhase();
     }
-  }, [
-    onAnimationEnd,
-    onAnimationComplete,
-    effectiveAnimate,
-    segments.length,
-    scheduleNextLoopPhase,
-  ]);
+
+    return () => {
+      if (loopTimerRef.current) {
+        clearTimeout(loopTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Handle animation events — hooks must be called before early returns
+  const handleOnAnimationStart = useCallback(
+    (event: React.AnimationEvent) => {
+      if (settledRef.current.has(event.currentTarget)) {
+        return;
+      }
+
+      // The browser runs a finished animation again when a hidden parent is shown
+      if (!completedRef.current.has(event.currentTarget)) {
+        setIsAnimating(true);
+      }
+      onAnimationStart?.(effectiveAnimate as 'in' | 'out');
+    },
+    [onAnimationStart, effectiveAnimate]
+  );
+
+  const completeWhenDone = useCallback(() => {
+    const completed = completedRef.current;
+    if (completed.size === 0 || completed.size < segments.length) {
+      return;
+    }
+
+    setIsAnimating(false);
+    onAnimationComplete?.(effectiveAnimate as 'in' | 'out');
+
+    // Loop mode: schedule next phase transition
+    scheduleNextLoopPhase();
+  }, [onAnimationComplete, effectiveAnimate, segments.length, scheduleNextLoopPhase]);
+
+  const handleOnAnimationEnd = useCallback(
+    (event: React.AnimationEvent) => {
+      if (settledRef.current.delete(event.currentTarget)) {
+        return;
+      }
+
+      onAnimationEnd?.(effectiveAnimate as 'in' | 'out');
+
+      if (!completedRef.current.has(event.currentTarget)) {
+        completedRef.current.add(event.currentTarget);
+        completeWhenDone();
+      }
+    },
+    [onAnimationEnd, effectiveAnimate, completeWhenDone]
+  );
+
+  // An edit in place that moves a word mounts its characters again. Where the text already had
+  // a character, the new one goes on from the point its animation had reached: read before the
+  // edit is on the page, while the segments it replaces are still there
+  const phase = `${by}-${effectiveAnimate}`;
+  const drawnRef = useRef({ phase, children });
+  const replaced =
+    by === 'character' && drawnRef.current.phase === phase && drawnRef.current.children !== children
+      ? getSegmentAnimations('render', inViewRef.current)
+      : [];
+
+  useIsomorphicEffect(() => {
+    drawnRef.current = { phase, children };
+    completedRef.current.forEach((segment) => {
+      if (!segment.isConnected) {
+        completedRef.current.delete(segment);
+      }
+    });
+
+    if (replaced.length === 0) {
+      return;
+    }
+
+    // Every write before the first read: a read after a write has the browser work out the styles
+    const resumed = getSegmentAnimations('commit', inViewRef.current).filter(
+      ({ segment, animation: added }, index) => {
+        const before = replaced[index];
+        if (!added || !before || before.startTime === null || before.segment === segment) {
+          return false;
+        }
+        added.startTime = before.startTime;
+        return true;
+      }
+    );
+    resumed.forEach(({ segment, animation: added }) => {
+      if (added?.playState === 'finished') {
+        completedRef.current.add(segment);
+        settledRef.current.add(segment);
+      }
+    });
+
+    // A panel shown again runs this effect again, and plays the whole text
+    replaced.length = 0;
+  }, [children, phase]);
+
+  // Server-rendered text animates before React takes it over: the segments that are already over
+  // send no more events
+  useIsomorphicEffect(() => {
+    getSegmentAnimations('commit', inViewRef.current).forEach(({ segment, animation: running }) => {
+      if (running?.playState === 'finished' && !completedRef.current.has(segment)) {
+        completedRef.current.add(segment);
+        setIsAnimating(true);
+      }
+    });
+  }, []);
+
+  // No animation end follows when every segment was over at that point, or when an edit takes away
+  // the only ones still animating
+  useEffect(() => {
+    if (isAnimating) {
+      completeWhenDone();
+    }
+  }, [isAnimating, children]);
 
   // Under reduced motion the CSS animation never fires onAnimationEnd: complete after the time
   // the last segment would have taken, for the direction on screen
   const completeRef = useRef(() => {});
   completeRef.current = () => {
+    timedCompletionRef.current = true;
     onAnimationComplete?.(effectiveAnimate as 'in' | 'out');
     scheduleNextLoopPhase();
   };
 
   useEffect(() => {
     if (!prefersReducedMotion || (effectiveAnimate !== 'in' && effectiveAnimate !== 'out')) {
+      return undefined;
+    }
+
+    // A panel shown again runs this effect again
+    if (timedCompletionRef.current) {
       return undefined;
     }
 
@@ -574,10 +726,8 @@ export const TextAnimate = polymorphicFactory<TextAnimateFactory>((_props) => {
       aria-live="polite"
     >
       {by === 'character'
-        ? groupCharacters(segments).map((group, position) => {
-            // Keyed by its position among the groups, not in the text: when an edit makes a word
-            // longer or shorter, the words after it stay mounted instead of animating again
-            const key = `${by}-${effectiveAnimate}-group-${position}`;
+        ? groupCharacters(segments).map((group) => {
+            const key = `${by}-${effectiveAnimate}-${group.start}`;
 
             return group.word ? (
               <span key={key} className={unstyled ? undefined : classes.word}>

@@ -8,8 +8,8 @@ export interface CharacterGroup {
   word: boolean;
 }
 
-// The no-break spaces keep their neighbours together, as they do in plain text
-const NO_BREAK_SPACES = '\u00A0\u2007\u202F';
+// The no-break spaces and hyphen and the word joiner keep their neighbours together
+const NO_BREAK = '\u00A0\u2007\u202F\u2011\u2060';
 
 // Han, kana, Hangul syllables, full-width forms and emoji: plain text breaks a line around each
 const IDEOGRAPH =
@@ -18,15 +18,15 @@ const IDEOGRAPH =
 // A line never starts with these: closing punctuation and, as in Safari and Firefox, small kana
 // and the prolonged sound mark
 const NEVER_STARTS_LINE = new RegExp(
-  `[${NO_BREAK_SPACES}` +
+  `[${NO_BREAK}` +
     '\\p{Pe},.!?:;%\'"\u2019\u201D\u2026\u2025\u2013\\-' +
-    '、。，．・：；？！％｡､･' +
+    '、。，．・：；？！％｡､･/〜～' +
     '々〻ーヽヾゝゞ゛゜ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ\uFF67-\uFF70]',
   'u'
 );
 
 // A line never ends with these: opening punctuation and currency signs
-const NEVER_ENDS_LINE = new RegExp(`[${NO_BREAK_SPACES}\\p{Ps}'"$¥\u2018\u201C＄￥]`, 'u');
+const NEVER_ENDS_LINE = new RegExp(`[${NO_BREAK}\\p{Ps}'"$¥\u2018\u201C＄￥]`, 'u');
 
 const EM_DASH = '\u2014';
 
@@ -40,12 +40,16 @@ function canBreakBetween(beforePrevious: string | undefined, previous: string, n
     return previous !== next;
   }
 
-  // `state-` / `of-` / `the-` / `art`, while the minus of `-5` stays with its number
-  if (previous === '-' || previous === '\u2013') {
-    return beforePrevious !== undefined && /[\p{L}\p{N}]/u.test(beforePrevious);
+  if (IDEOGRAPH.test(previous) || IDEOGRAPH.test(next)) {
+    return true;
   }
 
-  return IDEOGRAPH.test(previous) || IDEOGRAPH.test(next);
+  // `state-` / `of-` / `the-` / `art`, while the minus of `-5` stays with its number
+  return (
+    /[-\u2013\u2026]/.test(previous) &&
+    beforePrevious !== undefined &&
+    /[\p{L}\p{N}]/u.test(beforePrevious)
+  );
 }
 
 let segmenter: Intl.Segmenter | undefined;
@@ -72,7 +76,7 @@ export function groupCharacters(characters: string[]): CharacterGroup[] {
   const groups: CharacterGroup[] = [];
 
   characters.forEach((character, index) => {
-    const word = !/\s/.test(character) || NO_BREAK_SPACES.includes(character);
+    const word = !/\s/.test(character) || NO_BREAK.includes(character);
     const group = groups[groups.length - 1];
 
     if (

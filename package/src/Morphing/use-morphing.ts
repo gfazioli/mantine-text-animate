@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { splitCharacters } from '../group-characters';
 import { useDeferredCompletion } from '../use-deferred-completion';
 
 /**
@@ -72,17 +73,70 @@ export interface UseMorphingResult {
   isAnimating: boolean;
 }
 
+const EMOJI = /[\p{Emoji_Presentation}\uFE0F]/u;
+
+// East Asian wide characters
+const WIDE =
+  /[\u1100-\u115F\u2E80-\u9FFF\uA960-\uA97F\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF01-\uFF60\uFFE0-\uFFE6\u{20000}-\u{3FFFF}]/u;
+
+// Drawn on the character before: accents, joiners and the vowels of a decomposed Hangul syllable
+const NO_ADVANCE = /[\p{Mn}\p{Me}\p{Cf}\u1160-\u11FF]/u;
+
+/** How many columns of a monospace grid a character takes, counted as a terminal does */
+function columnsOf(char: string): number {
+  if (EMOJI.test(char)) {
+    return 2;
+  }
+
+  let columns = 0;
+  for (const point of char) {
+    if (!NO_ADVANCE.test(point)) {
+      columns += WIDE.test(point) ? 2 : 1;
+    }
+  }
+  return columns;
+}
+
+interface Cell {
+  char: string;
+  /** Column where the character starts, in ch units */
+  x: number;
+}
+
+function layOut(text: string): { cells: Cell[]; width: number } {
+  let width = 0;
+  const cells = splitCharacters(text).map((char) => {
+    const x = width;
+    width += columnsOf(char);
+    return { char, x };
+  });
+  return { cells, width };
+}
+
 /**
- * Compute the Longest Common Subsequence of two strings
+ * The characters of a text at rest
  */
-function lcs(a: string, b: string): string {
+function staticCharacters(text: string, counterRef: { current: number }): MorphingCharacter[] {
+  return layOut(text).cells.map(({ char, x }, i) => ({
+    char,
+    key: `${char}-static-${i}-${counterRef.current++}`,
+    state: 'static',
+    fromX: x,
+    toX: x,
+  }));
+}
+
+/**
+ * Compute the Longest Common Subsequence of two lists of characters
+ */
+function lcs(a: Cell[], b: Cell[]): string[] {
   const m = a.length;
   const n = b.length;
   const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
 
   for (let i = 1; i <= m; i++) {
     for (let j = 1; j <= n; j++) {
-      if (a[i - 1] === b[j - 1]) {
+      if (a[i - 1].char === b[j - 1].char) {
         dp[i][j] = dp[i - 1][j - 1] + 1;
       } else {
         dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
@@ -90,13 +144,13 @@ function lcs(a: string, b: string): string {
     }
   }
 
-  // Backtrack to find the LCS string
-  let result = '';
+  // Backtrack to find the LCS
+  const result: string[] = [];
   let i = m;
   let j = n;
   while (i > 0 && j > 0) {
-    if (a[i - 1] === b[j - 1]) {
-      result = a[i - 1] + result;
+    if (a[i - 1].char === b[j - 1].char) {
+      result.unshift(a[i - 1].char);
       i--;
       j--;
     } else if (dp[i - 1][j] > dp[i][j - 1]) {
@@ -116,32 +170,34 @@ function buildCharacters(
   nextValue: string,
   counterRef: { current: number }
 ): MorphingCharacter[] {
-  const common = lcs(prevValue, nextValue);
+  const prev = layOut(prevValue).cells;
+  const next = layOut(nextValue).cells;
+  const common = lcs(prev, next);
   const characters: MorphingCharacter[] = [];
 
-  // Track which positions in prevValue and nextValue are matched to LCS
+  // Track which positions in prev and next are matched to LCS
   let ci = 0; // index into common (LCS)
-  let pi = 0; // index into prevValue
-  let ni = 0; // index into nextValue
+  let pi = 0; // index into prev
+  let ni = 0; // index into next
 
-  // Map LCS chars to their positions in prevValue
+  // Map LCS chars to their positions in prev
   const lcsOldPositions: number[] = [];
   let tempPi = 0;
   let tempCi = 0;
-  while (tempCi < common.length && tempPi < prevValue.length) {
-    if (prevValue[tempPi] === common[tempCi]) {
+  while (tempCi < common.length && tempPi < prev.length) {
+    if (prev[tempPi].char === common[tempCi]) {
       lcsOldPositions.push(tempPi);
       tempCi++;
     }
     tempPi++;
   }
 
-  // Map LCS chars to their positions in nextValue
+  // Map LCS chars to their positions in next
   const lcsNewPositions: number[] = [];
   let tempNi = 0;
   tempCi = 0;
-  while (tempCi < common.length && tempNi < nextValue.length) {
-    if (nextValue[tempNi] === common[tempCi]) {
+  while (tempCi < common.length && tempNi < next.length) {
+    if (next[tempNi].char === common[tempCi]) {
       lcsNewPositions.push(tempNi);
       tempCi++;
     }
@@ -150,8 +206,8 @@ function buildCharacters(
 
   // Add LCS characters as static or moving
   for (let k = 0; k < common.length; k++) {
-    const fromX = lcsOldPositions[k];
-    const toX = lcsNewPositions[k];
+    const fromX = prev[lcsOldPositions[k]].x;
+    const toX = next[lcsNewPositions[k]].x;
     const state: MorphingCharState = fromX === toX ? 'static' : 'moving';
 
     characters.push({
@@ -163,37 +219,39 @@ function buildCharacters(
     });
   }
 
-  // Find exiting characters (in prevValue but not in LCS)
+  // Find exiting characters (in prev but not in LCS)
   ci = 0;
   pi = 0;
-  while (pi < prevValue.length) {
-    if (ci < common.length && prevValue[pi] === common[ci] && pi === lcsOldPositions[ci]) {
+  while (pi < prev.length) {
+    if (ci < common.length && pi === lcsOldPositions[ci]) {
       ci++;
     } else {
+      const { char, x } = prev[pi];
       characters.push({
-        char: prevValue[pi],
-        key: `${prevValue[pi]}-exit-${pi}-${counterRef.current++}`,
+        char,
+        key: `${char}-exit-${pi}-${counterRef.current++}`,
         state: 'exiting',
-        fromX: pi,
-        toX: pi,
+        fromX: x,
+        toX: x,
       });
     }
     pi++;
   }
 
-  // Find entering characters (in nextValue but not in LCS)
+  // Find entering characters (in next but not in LCS)
   ci = 0;
   ni = 0;
-  while (ni < nextValue.length) {
-    if (ci < common.length && nextValue[ni] === common[ci] && ni === lcsNewPositions[ci]) {
+  while (ni < next.length) {
+    if (ci < common.length && ni === lcsNewPositions[ci]) {
       ci++;
     } else {
+      const { char, x } = next[ni];
       characters.push({
-        char: nextValue[ni],
-        key: `${nextValue[ni]}-enter-${ni}-${counterRef.current++}`,
+        char,
+        key: `${char}-enter-${ni}-${counterRef.current++}`,
         state: 'entering',
-        fromX: ni,
-        toX: ni,
+        fromX: x,
+        toX: x,
       });
     }
     ni++;
@@ -266,16 +324,9 @@ export function useMorphing({
 
     if (prefersReducedMotion) {
       // Set final state immediately
-      const finalChars = value.split('').map((char, i) => ({
-        char,
-        key: `${char}-static-${i}-${counterRef.current++}`,
-        state: 'static' as MorphingCharState,
-        fromX: i,
-        toX: i,
-      }));
       cleanup();
       setIsAnimating(false);
-      setCharacters(finalChars);
+      setCharacters(staticCharacters(value, counterRef));
       prevValueRef.current = value;
       completion.schedule(1000 / (speed || 1));
       return;
@@ -312,14 +363,7 @@ export function useMorphing({
     setIsAnimating(false);
     prevValueRef.current = '';
 
-    const chars = value.split('').map((char, i) => ({
-      char,
-      key: `${char}-static-${i}-${counterRef.current++}`,
-      state: 'static' as MorphingCharState,
-      fromX: i,
-      toX: i,
-    }));
-    setCharacters(chars);
+    setCharacters(staticCharacters(value, counterRef));
     prevValueRef.current = value;
   }, [cleanup, value]);
 
@@ -335,14 +379,7 @@ export function useMorphing({
   useEffect(() => {
     if (!mountedRef.current) {
       // Initial mount: show the value without animation
-      const chars = value.split('').map((char, i) => ({
-        char,
-        key: `${char}-static-${i}-${counterRef.current++}`,
-        state: 'static' as MorphingCharState,
-        fromX: i,
-        toX: i,
-      }));
-      setCharacters(chars);
+      setCharacters(staticCharacters(value, counterRef));
       prevValueRef.current = value;
       mountedRef.current = true;
       return;
@@ -363,14 +400,7 @@ export function useMorphing({
       // No animation: jump to final state, and drop the morph still running
       cleanup();
       setIsAnimating(false);
-      const chars = value.split('').map((char, i) => ({
-        char,
-        key: `${char}-static-${i}-${counterRef.current++}`,
-        state: 'static' as MorphingCharState,
-        fromX: i,
-        toX: i,
-      }));
-      setCharacters(chars);
+      setCharacters(staticCharacters(value, counterRef));
       prevValueRef.current = value;
     }
   }, [value, animate, startTransition]);
@@ -384,7 +414,7 @@ export function useMorphing({
 
   return {
     characters,
-    width: value.length,
+    width: layOut(value).width,
     start,
     stop,
     reset,

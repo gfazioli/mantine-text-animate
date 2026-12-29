@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { splitCharacters } from '../group-characters';
 import { useDeferredCompletion } from '../use-deferred-completion';
 
 /**
@@ -228,19 +229,23 @@ export function useTextTicker({
   const prefersReducedMotion = () =>
     typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Get character pool
-  const getCharacterPool = () => {
-    if (characterSet === 'custom' && customCharacters && customCharacters.length > 0) {
-      return customCharacters;
-    }
-    return characterSets[characterSet === 'custom' ? 'alphanumeric' : characterSet];
-  };
+  const characters = useMemo(() => splitCharacters(value), [value]);
+
+  // The random characters come from here
+  const pool = useMemo(
+    () =>
+      splitCharacters(
+        characterSet === 'custom'
+          ? customCharacters || characterSets.alphanumeric
+          : characterSets[characterSet]
+      ),
+    [characterSet, customCharacters]
+  );
 
   // Generate random text
   const generateRandomText = () => {
-    const pool = getCharacterPool();
     let result = '';
-    for (let i = 0; i < value.length; i++) {
+    for (let i = 0; i < characters.length; i++) {
       result += pool[Math.floor(Math.random() * pool.length)];
     }
     return result;
@@ -259,7 +264,7 @@ export function useTextTicker({
 
   // Get character index order based on reveal direction
   const getCharIndexOrder = () => {
-    const indices = Array.from({ length: value.length }, (_, i) => i);
+    const indices = Array.from({ length: characters.length }, (_, i) => i);
 
     switch (revealDirection) {
       case 'right-to-left':
@@ -267,7 +272,7 @@ export function useTextTicker({
 
       case 'center-out': {
         const result: number[] = [];
-        const mid = Math.floor(value.length / 2);
+        const mid = Math.floor(characters.length / 2);
 
         result.push(mid);
 
@@ -275,7 +280,7 @@ export function useTextTicker({
           if (mid - i >= 0) {
             result.push(mid - i);
           }
-          if (mid + i < value.length) {
+          if (mid + i < characters.length) {
             result.push(mid + i);
           }
         }
@@ -284,7 +289,7 @@ export function useTextTicker({
       }
 
       case 'random': {
-        if (randomOrderRef.current.length === value.length) {
+        if (randomOrderRef.current.length === characters.length) {
           return randomOrderRef.current;
         }
 
@@ -313,29 +318,30 @@ export function useTextTicker({
   const animateFrameScramble = (timestamp: number) => {
     if (!startTimeRef.current) {
       startTimeRef.current = timestamp;
-      charStabilityRef.current = Array(value.length).fill(false);
+      charStabilityRef.current = Array(characters.length).fill(false);
 
       // Initialize per-character start times based on stagger and reveal order
       const orderMap = getOrderMap();
       charStartTimesRef.current = Array.from(
-        { length: value.length },
+        { length: characters.length },
         (_, i) => timestamp + (orderMap.get(i) || 0) * staggerDelay
       );
     }
 
-    const pool = getCharacterPool();
     const newTextArray: string[] = [];
     let allSettled = true;
 
-    for (let i = 0; i < value.length; i++) {
+    for (let i = 0; i < characters.length; i++) {
       if (charStabilityRef.current[i]) {
-        newTextArray.push(value[i]);
+        newTextArray.push(characters[i]);
         continue;
       }
 
       // Character hasn't started scrambling yet
       if (timestamp < charStartTimesRef.current[i]) {
-        newTextArray.push(value[i] === ' ' ? ' ' : pool[Math.floor(Math.random() * pool.length)]);
+        newTextArray.push(
+          characters[i] === ' ' ? ' ' : pool[Math.floor(Math.random() * pool.length)]
+        );
         allSettled = false;
         continue;
       }
@@ -344,12 +350,12 @@ export function useTextTicker({
 
       if (charElapsed >= scrambleDuration!) {
         charStabilityRef.current[i] = true;
-        newTextArray.push(value[i]);
+        newTextArray.push(characters[i]);
         continue;
       }
 
       // Actively scrambling — cycle through random chars
-      if (value[i] === ' ') {
+      if (characters[i] === ' ') {
         newTextArray.push(' ');
       } else {
         newTextArray.push(pool[Math.floor(Math.random() * pool.length)]);
@@ -375,7 +381,7 @@ export function useTextTicker({
   const animateFrameDefault = (timestamp: number) => {
     if (!startTimeRef.current) {
       startTimeRef.current = timestamp;
-      charStabilityRef.current = Array(value.length).fill(false);
+      charStabilityRef.current = Array(characters.length).fill(false);
     }
 
     const elapsed = timestamp - startTimeRef.current;
@@ -386,14 +392,13 @@ export function useTextTicker({
     const easedProgress = easingFunction(progress);
 
     let allStable = true;
-    const pool = getCharacterPool();
     const changeThreshold = 1 / randomChangeSpeed;
 
     // Get the character indices in the desired order
     const charOrder = getCharIndexOrder();
 
     // Create a new text with characters in the original order
-    const newTextArray = Array(value.length).fill('');
+    const newTextArray = Array(characters.length).fill('');
 
     for (let orderIndex = 0; orderIndex < charOrder.length; orderIndex++) {
       const i = charOrder[orderIndex];
@@ -404,7 +409,7 @@ export function useTextTicker({
 
       if (charStabilityRef.current[i] || Math.random() < charStability) {
         charStabilityRef.current[i] = true;
-        newTextArray[i] = value[i];
+        newTextArray[i] = characters[i];
       } else {
         // Change random character if it exceeds the speed threshold
         if (Math.random() < changeThreshold) {
@@ -459,12 +464,12 @@ export function useTextTicker({
 
   const showPlaceholder = () => {
     const initial = generateInitialText();
-    displayTextRef.current = [...initial];
+    displayTextRef.current = splitCharacters(initial);
     setDisplayText(initial);
   };
 
   const showValue = () => {
-    displayTextRef.current = [...value];
+    displayTextRef.current = characters;
     setDisplayText(value);
     animationCompletedRef.current = true;
     revealedRef.current = true;
@@ -480,7 +485,7 @@ export function useTextTicker({
 
     const revealMs =
       scrambleDuration != null
-        ? Math.max(0, value.length - 1) * staggerDelay + scrambleDuration
+        ? Math.max(0, characters.length - 1) * staggerDelay + scrambleDuration
         : 1000 / speed;
     completion.schedule(delay * 1000 + revealMs);
   };
@@ -500,7 +505,7 @@ export function useTextTicker({
     stoppedRef.current = false;
     animationCompletedRef.current = false;
     startTimeRef.current = 0;
-    charStabilityRef.current = Array(value.length).fill(false);
+    charStabilityRef.current = Array(characters.length).fill(false);
 
     // Update animation state
     setIsAnimating(true);
@@ -557,7 +562,7 @@ export function useTextTicker({
 
     // Reset animation state
     startTimeRef.current = 0;
-    charStabilityRef.current = Array(value.length).fill(false);
+    charStabilityRef.current = Array(characters.length).fill(false);
     animationCompletedRef.current = false;
     revealedRef.current = false;
   };
@@ -597,7 +602,7 @@ export function useTextTicker({
   // Handle value text changes
   useEffect(() => {
     // Invalidate random order cache when value length changes
-    if (randomOrderRef.current.length !== value.length) {
+    if (randomOrderRef.current.length !== characters.length) {
       randomOrderRef.current = [];
     }
 

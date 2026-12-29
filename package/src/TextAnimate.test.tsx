@@ -3,6 +3,7 @@ import { MantineProvider } from '@mantine/core';
 import { act, render as renderInProvider } from '@testing-library/react';
 import React, { useState } from 'react';
 import { TextAnimate } from './TextAnimate';
+import classes from './TextAnimate.module.css';
 
 describe('TextAnimate', () => {
   it('renders without crashing', () => {
@@ -34,6 +35,88 @@ describe('TextAnimate', () => {
     );
     const segments = container.querySelectorAll('[data-text-animate="in"]');
     expect(segments.length).toBe(2);
+  });
+
+  it('keeps each word of by="character" text in one group', () => {
+    const { container } = render(
+      <TextAnimate animate="in" by="character" segmentDelay={0.25}>
+        Bake real bread this weekend
+      </TextAnimate>
+    );
+    const root = container.querySelector('[aria-live="polite"]')!;
+
+    // The text stays one continuous string for assistive technology.
+    expect(root.textContent).toBe('Bake real bread this weekend');
+
+    const words = Array.from(root.children).filter((child) =>
+      child.classList.contains(classes.word)
+    );
+    expect(words.map((word) => word.textContent)).toEqual([
+      'Bake',
+      'real',
+      'bread',
+      'this',
+      'weekend',
+    ]);
+    expect(root.children).toHaveLength(9);
+    expect(root.querySelectorAll('[data-text-animate="in"]')).toHaveLength(28);
+    expect(words[4].querySelectorAll('[data-text-animate="in"]')).toHaveLength(7);
+
+    // The animation stagger still follows the character's position in the text.
+    expect(words[0].firstElementChild).toHaveStyle({ animationDelay: '0s' });
+    expect(words[1].firstElementChild).toHaveStyle({ animationDelay: '1.25s' });
+    expect(words[4].lastElementChild).toHaveStyle({ animationDelay: '6.75s' });
+  });
+
+  it('keeps the spaces of by="character" text inline between the words', () => {
+    const { container } = render(
+      <TextAnimate animate="in" by="character">
+        Bake real bread
+      </TextAnimate>
+    );
+    const root = container.querySelector('[aria-live="polite"]')!;
+    const spaces = Array.from(root.children).filter((child) =>
+      child.classList.contains(classes.space)
+    );
+
+    expect(spaces.map((space) => space.textContent)).toEqual([' ', ' ']);
+    for (const space of spaces) {
+      expect(space).toHaveClass(classes.segment);
+      expect(space).not.toHaveClass(classes.word);
+    }
+  });
+
+  it('keeps a no-break space inside its word when by="character"', () => {
+    const { container } = render(
+      <TextAnimate animate="in" by="character">
+        {'one\u00A0two three'}
+      </TextAnimate>
+    );
+    const root = container.querySelector('[aria-live="polite"]')!;
+    const words = Array.from(root.children).filter((child) =>
+      child.classList.contains(classes.word)
+    );
+
+    expect(words.map((word) => word.textContent)).toEqual(['one\u00A0two', 'three']);
+  });
+
+  it('groups a CJK sentence without spaces so its characters can wrap inside the group', () => {
+    const text = '隣の客はよく柿食う客だ';
+    const { container } = render(
+      <TextAnimate animate="in" by="character">
+        {text}
+      </TextAnimate>
+    );
+    const root = container.querySelector('[aria-live="polite"]')!;
+    const words = Array.from(root.children).filter((child) =>
+      child.classList.contains(classes.word)
+    );
+
+    expect(root.textContent).toBe(text);
+    expect(words).toHaveLength(1);
+    expect(words[0].textContent).toBe(text);
+    expect(root.querySelectorAll('[data-text-animate="in"]')).toHaveLength([...text].length);
+    expect(words[0]).not.toHaveStyle({ whiteSpace: 'nowrap' });
   });
 
   it('splits text by line when by="line"', () => {

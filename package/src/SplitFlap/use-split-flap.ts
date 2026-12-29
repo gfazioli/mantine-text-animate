@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { splitCharacters } from '../group-characters';
 import { useDeferredCompletion } from '../use-deferred-completion';
 
 /**
@@ -120,9 +121,11 @@ export function useSplitFlap({
 }: UseSplitFlapProps): UseSplitFlapResult {
   const speed = Math.max(0.1, _speed);
   const targetText = value.toUpperCase();
+  const targetCharacters = useMemo(() => splitCharacters(targetText), [targetText]);
+  const flaps = useMemo(() => splitCharacters(characterSet), [characterSet]);
 
   const [characters, setCharacters] = useState<SplitFlapCharacter[]>(() =>
-    createInitialCharacters(targetText.length)
+    createInitialCharacters(targetCharacters.length)
   );
   const [isAnimating, setIsAnimating] = useState(false);
 
@@ -159,11 +162,8 @@ export function useSplitFlap({
       const effectiveFlipDuration = flipDuration / speed;
 
       // Find the sequence of characters to cycle through
-      const spaceIndex = characterSet.indexOf(' ');
-      const targetIndex = characterSet.indexOf(target);
-
-      // Build the sequence from space to target character
-      let sequence: string[] = [];
+      const spaceIndex = flaps.indexOf(' ');
+      const targetIndex = flaps.indexOf(target);
 
       if (target === ' ') {
         // Target is space, already there — settle immediately
@@ -199,19 +199,10 @@ export function useSplitFlap({
 
       // Cycle from space through character set until target
       const startIdx = spaceIndex !== -1 ? spaceIndex : 0;
-      if (startIdx <= targetIndex) {
-        for (let i = startIdx; i <= targetIndex; i++) {
-          sequence.push(characterSet[i]);
-        }
-      } else {
-        // Wrap around
-        for (let i = startIdx; i < characterSet.length; i++) {
-          sequence.push(characterSet[i]);
-        }
-        for (let i = 0; i <= targetIndex; i++) {
-          sequence.push(characterSet[i]);
-        }
-      }
+      let sequence =
+        startIdx <= targetIndex
+          ? flaps.slice(startIdx, targetIndex + 1)
+          : [...flaps.slice(startIdx), ...flaps.slice(0, targetIndex + 1)];
 
       // Remove the leading space (our starting point)
       if (sequence.length > 0 && sequence[0] === ' ') {
@@ -261,7 +252,7 @@ export function useSplitFlap({
       }, sequence.length * effectiveFlipDuration);
       timeoutsRef.current.push(settleTimeout);
     },
-    [characterSet, flipDuration, speed]
+    [flaps, flipDuration, speed]
   );
 
   // Under reduced motion nothing flips, so onCompleted is timed apart
@@ -282,7 +273,7 @@ export function useSplitFlap({
     if (prefersReducedMotion) {
       // Show final text immediately
       setCharacters(
-        targetText.split('').map((char) => ({
+        targetCharacters.map((char) => ({
           current: char,
           next: char,
           isFlipping: false,
@@ -294,8 +285,8 @@ export function useSplitFlap({
       isAnimatingRef.current = false;
       animationCompletedRef.current = true;
       clearAllTimeouts();
-      const lastStart = staggerDelay * Math.max(0, targetText.length - 1);
-      const flipsMs = ((characterSet.length + 1) * flipDuration) / speed;
+      const lastStart = staggerDelay * Math.max(0, targetCharacters.length - 1);
+      const flipsMs = ((flaps.length + 1) * flipDuration) / speed;
       completion.schedule(delay * 1000 + lastStart + flipsMs);
       return;
     }
@@ -305,7 +296,7 @@ export function useSplitFlap({
     completion.cancel();
 
     // Reset characters to spaces
-    setCharacters(createInitialCharacters(targetText.length));
+    setCharacters(createInitialCharacters(targetCharacters.length));
     setIsAnimating(true);
     isAnimatingRef.current = true;
     animationCompletedRef.current = false;
@@ -314,7 +305,7 @@ export function useSplitFlap({
 
     // Schedule each character with stagger
     delayTimeoutRef.current = setTimeout(() => {
-      targetText.split('').forEach((targetChar, index) => {
+      targetCharacters.forEach((targetChar, index) => {
         const charStartTimeout = setTimeout(() => {
           if (!isAnimatingRef.current) {
             return;
@@ -325,15 +316,15 @@ export function useSplitFlap({
       });
 
       // Calculate total animation duration and schedule completion
-      const lastCharStart = staggerDelay * (targetText.length - 1);
-      const maxFlips = characterSet.length;
+      const lastCharStart = staggerDelay * (targetCharacters.length - 1);
+      const maxFlips = flaps.length;
       const totalDuration =
         lastCharStart + maxFlips * effectiveFlipDuration + effectiveFlipDuration;
 
       const completionTimeout = setTimeout(() => {
         // Final settle — ensure all characters show target
         setCharacters(
-          targetText.split('').map((char) => ({
+          targetCharacters.map((char) => ({
             current: char,
             next: char,
             isFlipping: false,
@@ -349,14 +340,14 @@ export function useSplitFlap({
       timeoutsRef.current.push(completionTimeout);
     }, delay * 1000);
   }, [
-    targetText,
+    targetCharacters,
     clearAllTimeouts,
     animateCharacter,
     flipDuration,
     speed,
     staggerDelay,
     delay,
-    characterSet.length,
+    flaps.length,
   ]);
 
   /**
@@ -375,11 +366,11 @@ export function useSplitFlap({
   const reset = useCallback(() => {
     clearAllTimeouts();
     completion.cancel();
-    setCharacters(createInitialCharacters(targetText.length));
+    setCharacters(createInitialCharacters(targetCharacters.length));
     setIsAnimating(false);
     isAnimatingRef.current = false;
     animationCompletedRef.current = false;
-  }, [clearAllTimeouts, targetText.length]);
+  }, [clearAllTimeouts, targetCharacters.length]);
 
   // Handle animate prop changes
   useEffect(() => {
@@ -410,7 +401,7 @@ export function useSplitFlap({
       }
     } else {
       // Update character count if value length changed
-      setCharacters(createInitialCharacters(targetText.length));
+      setCharacters(createInitialCharacters(targetCharacters.length));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: adding deps would cause animation loops
   }, [targetText]);

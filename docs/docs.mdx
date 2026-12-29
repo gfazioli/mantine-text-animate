@@ -183,6 +183,8 @@ Enable `withSound` to play a synthesized mechanical keyboard click on each chara
 
 The `onCharType` callback is called for each character typed, receiving the character and its index. Combined with `pauseAt`, you can create dramatic pauses at specific character positions — for example, pausing after punctuation for a more natural typing rhythm.
 
+The index is the position in the string where the character starts, the one `indexOf` returns. An emoji is typed as one character, so the index after it grows by its `length`.
+
 <Demo data={demos.typeWriterOnCharType} />
 
 ### useTypewriter() hook

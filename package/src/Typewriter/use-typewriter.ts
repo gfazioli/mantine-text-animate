@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { splitCharacters } from '../group-characters';
 import { useDeferredCompletion } from '../use-deferred-completion';
 
 export interface TypewriterBaseProps {
@@ -50,14 +51,15 @@ export interface TypewriterBaseProps {
 
   /**
    * Callback function called for each character typed
-   * @param char The character that was typed
-   * @param index The index of the character in the current text
+   * @param char The character that was typed: an emoji is one, whatever its `length`
+   * @param index The position in the current text where the character starts
    */
   onCharType?: (char: string, index: number) => void;
 
   /**
    * Map of character indices to custom pause durations (in milliseconds)
-   * The typing will pause for the specified duration at the given character index
+   * The typing will pause for the specified duration at the given character index,
+   * the one `indexOf` returns
    * @example { 5: 1000, 10: 500 } — pause 1s after char 5, 500ms after char 10
    */
   pauseAt?: Record<number, number>;
@@ -233,16 +235,19 @@ export function useTypewriter(options: TypewriterBaseProps): UseTypewriterResult
 
   // How long one pass over the texts takes to type, in ms
   const typingMs = () =>
-    textArray.reduce((total, line, index) => {
+    textArray.reduce((total, line, lineIndex) => {
+      const characters = splitCharacters(line);
       let typed = 0;
-      for (let i = 0; i < line.length; i += 1) {
-        typed += pauseAt?.[i] ?? 30 / speed;
+      let index = 0;
+      for (const char of characters) {
+        typed += pauseAt?.[index] ?? 30 / speed;
+        index += char.length;
       }
       if (multiline) {
         return total + typed + delay;
       }
-      const isLast = index === textArray.length - 1;
-      return total + typed + (isLast ? 0 : delay + (line.length * 15) / speed);
+      const isLast = lineIndex === textArray.length - 1;
+      return total + typed + (isLast ? 0 : delay + (characters.length * 15) / speed);
     }, 0);
 
   const showAll = () => {
@@ -360,14 +365,15 @@ export function useTypewriter(options: TypewriterBaseProps): UseTypewriterResult
       if (displayText.length < currentFullText.length) {
         // Type the next character
         const nextIndex = displayText.length;
+        const nextChar = splitCharacters(currentFullText.slice(nextIndex))[0];
         const baseDelay = pauseAt?.[nextIndex] ?? 30 / speed;
         // When sound is active, add natural typing jitter (±30% variation + occasional micro-pauses)
         const jitter = withSound
           ? baseDelay * (0.7 + Math.random() * 0.6) + (Math.random() < 0.08 ? baseDelay * 1.5 : 0)
           : baseDelay;
         timeoutRef.current = setTimeout(() => {
-          onCharType?.(currentFullText[nextIndex], nextIndex);
-          setDisplayText(currentFullText.substring(0, nextIndex + 1));
+          onCharType?.(nextChar, nextIndex);
+          setDisplayText(currentFullText.slice(0, nextIndex + nextChar.length));
           playClick(false);
         }, jitter);
       } else {
@@ -430,7 +436,7 @@ export function useTypewriter(options: TypewriterBaseProps): UseTypewriterResult
           ? deleteBaseDelay * (0.7 + Math.random() * 0.6)
           : deleteBaseDelay;
         timeoutRef.current = setTimeout(() => {
-          setDisplayText(displayText.substring(0, displayText.length - 1));
+          setDisplayText(splitCharacters(displayText).slice(0, -1).join(''));
           playClick(true);
         }, deleteJitter); // Deleting is faster than typing
       } else {

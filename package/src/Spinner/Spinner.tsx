@@ -11,6 +11,7 @@ import {
   type StylesApiProps,
 } from '@mantine/core';
 import React, { useMemo } from 'react';
+import { splitCharacters } from '../group-characters';
 import classes from './Spinner.module.css';
 
 export type SpinnerStylesNames = 'root' | 'char' | 'container';
@@ -149,8 +150,8 @@ export const Spinner = polymorphicFactory<SpinnerFactory>((_props) => {
     }
     const text = children as string;
     const base = repeatText && repeatCount && repeatCount > 1 ? text.repeat(repeatCount) : text;
-    const processed = reverseText ? base.split('').reverse().join('') : base;
-    return processed.split('');
+    const characters = splitCharacters(base);
+    return reverseText ? characters.reverse() : characters;
   }, [children, isNodeArray, repeatText, repeatCount, reverseText]);
 
   const getStyles = useStyles<SpinnerFactory>({

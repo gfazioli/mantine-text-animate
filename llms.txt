@@ -2,7 +2,7 @@
 
 > A Mantine component that allows you to animate text with various effects. Additionally, it provides other sub components such as TextAnimate.TextTicker, TextAnimate.Typewriter, TextAnimate.NumberTicker, and TextAnimate.Spinner. You can also use three useful hooks: useTextTicker, useTypewriter, and useNumberTicker.
 
-- Version: 4.1.1
+- Version: 4.1.2
 - Install: `npm install @gfazioli/mantine-text-animate`
 - Import: `import { TextAnimate } from '@gfazioli/mantine-text-animate';`
 - Styles, required once at the root of the application, after `@mantine/core/styles.css`: `import '@gfazioli/mantine-text-animate/styles.css';`
